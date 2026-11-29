@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   ArrowDown, ArrowLeft, ArrowUp, Award, BookOpenText, Bot, Brain, Calendar, Camera, Check, CircleCheck, Clock, Cloud, Compass, Copy, Cpu, CreditCard, Database, DollarSign, Download, FileText, Flag, Gauge, Globe, Handshake, Heart, ImagePlus, Layers, LayoutDashboard, Lightbulb, Link, LoaderCircle, Lock, Mail, Map as MapIcon, Megaphone, MessageCircle, Monitor, Palette, PenTool, Phone, Plus, Presentation, Repeat, Rocket, Search, Settings, ShieldCheck, ShoppingCart, Smartphone, Sparkles, Target, Trash2, TrendingUp, UserCheck, Users, Video, Workflow, Zap, type LucideIcon,
 } from 'lucide-react';
@@ -540,6 +540,8 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
     [state.assets, presenter.id, deck.clientBrandId],
   );
 
+  // A prévia renderiza em segundo plano: digitar nos campos não espera as 15 lâminas redesenharem.
+  const preview = useDeferredValue(deck);
   return (
     <div className="pres-editor">
       <div className="pres-toolbar">
@@ -581,7 +583,7 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
       ) : null}
       <div className="pres-work">
         <div className="pres-stage">
-          {deck.look === 'editorial' ? <EditorialSlides deck={deck} kb={kb} presenter={presenter} state={state} current={current} onPick={setCurrent} /> : <Slides deck={deck} kb={kb} presenter={presenter} state={state} current={current} onPick={setCurrent} />}
+          <Preview deck={preview} kb={kb} presenter={presenter} state={state} current={current} onPick={setCurrent} />
         </div>
         {s ? (
           <aside className="panel pres-side">
@@ -1170,3 +1172,8 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
     </div>
   );
 }
+
+type PreviewProps = { deck: Deck; kb: Knowledge; presenter: Brand; state: State; current: number; onPick: (i: number) => void };
+const Preview = memo(function Preview(p: PreviewProps) {
+  return p.deck.look === 'editorial' ? <EditorialSlides {...p} /> : <Slides {...p} />;
+});
