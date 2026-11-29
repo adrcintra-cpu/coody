@@ -3044,3 +3044,28 @@ h3 {
 .kit-font-meta select { margin-left: auto; }
 .dark .kit-logos li, .dark .kit-fonts li { background: rgb(255 255 255 / .05); box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
 .dark .kit-actions select, .dark .kit-colors select, .dark .kit-logo-meta select, .dark .kit-font-meta select, .dark .kit-font-fields select, .dark .kit-font-fields input, .dark .kit-colors input:not([type="color"]) { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .12); }
+
+/* ── Tema escuro: cores fixas das telas (Criar, Video & Motion…) ───────────
+   As telas usam tons claros fixos (text-[#4a505c], bg-white…); no escuro viram
+   os equivalentes legíveis. Contraste do texto ≥ 4.5:1 sobre o fundo escuro. */
+.dark .text-\[\#262b36\] { color: #eceef3; }
+.dark .text-\[\#4a505c\] { color: #c4c8d3; }
+.dark .text-\[\#737985\] { color: #9aa0ad; }
+.dark .text-\[\#4700ff\], .dark .text-\[\#3a1fb8\] { color: #a98bff; }
+.dark .text-\[\#7c3aed\] { color: #b794ff; }
+.dark .text-\[\#b45309\] { color: #f5b454; }
+.dark .text-\[\#b4235a\] { color: #f2819f; }
+.dark .text-\[\#15803d\] { color: #4fd39a; }
+.dark .hover\:text-\[\#262b36\]:hover { color: #fff; }
+.dark .bg-white { background-color: rgb(255 255 255 / .07); }
+.dark .bg-white\/70 { background-color: rgb(255 255 255 / .06); }
+.dark .bg-\[rgb\(15_21_64\/\.03\)\], .dark .bg-\[rgb\(15_21_64\/\.04\)\] { background-color: rgb(255 255 255 / .04); }
+.dark .bg-\[rgb\(15_21_64\/\.05\)\], .dark .bg-\[rgb\(15_21_64\/\.06\)\] { background-color: rgb(255 255 255 / .07); }
+.dark .bg-\[rgb\(71_0_255\/\.04\)\] { background-color: rgb(110 59 255 / .12); }
+.dark .bg-\[\#ebe4ff\], .dark .bg-\[\#f1ebff\] { background-color: #2a1a5e; }
+.dark .bg-\[\#fef3c7\] { background-color: #3a2a0c; }
+.dark .bg-\[\#dcfce7\] { background-color: #10291f; }
+.dark .bg-\[\#fde2ea\] { background-color: #3a1524; }
+.dark .bg-\[\#e8e9ed\] { background-color: rgb(255 255 255 / .1); }
+.dark .border-\[rgb\(15_21_64\/\.06\)\], .dark .border-\[rgb\(15_21_64\/\.08\)\], .dark .border-\[rgb\(15_21_64\/\.1\)\], .dark .border-\[\#dcdde2\] { border-color: rgb(255 255 255 / .1); }
+.dark .border-\[rgb\(15_21_64\/\.25\)\] { border-color: rgb(255 255 255 / .25); }
