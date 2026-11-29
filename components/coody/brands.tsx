@@ -28,6 +28,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Field, FormModal } from './forms';
 import { BrandOnboarding } from './brand-onboarding';
 import { BrandAssist } from './brand-assist';
+import { BrandKit } from './brand-kit';
 import { can } from '@/lib/permissions';
 import { ClientLink } from './production';
 import { LibraryView } from './library';
@@ -229,6 +230,7 @@ export function Brands({
               {!inactive && (
                 <>
                   <TabsTrigger value="contents">Conteúdos</TabsTrigger>
+                  <TabsTrigger value="identity-kit">Identidade visual</TabsTrigger>
                   <TabsTrigger value="library">Biblioteca</TabsTrigger>
                 </>
               )}
@@ -367,6 +369,9 @@ export function Brands({
                 create={create}
                 fixedBrandId={b.id}
               />
+            </TabsContent>
+            <TabsContent value="identity-kit" className="brand-module">
+              <BrandKit key={b.id} brand={b} assets={state.assets} act={act} reload={reload} canEdit={canEdit} />
             </TabsContent>
             <TabsContent value="library" className="brand-module">
               <LibraryView

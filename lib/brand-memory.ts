@@ -11,6 +11,11 @@ export const assetCategories = [
     role: 'Elementos oficiais que devem ser preservados',
   },
   {
+    value: 'font',
+    label: 'Fontes',
+    role: 'Tipografia oficial, usada no Criar e na exportação',
+  },
+  {
     value: 'visual_reference',
     label: 'Referências visuais',
     role: 'Inspiração visual',

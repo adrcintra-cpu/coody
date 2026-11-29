@@ -1,4 +1,5 @@
 'use client';
+import { BRAND_FONT_FAMILY, fontFaceWeight, fontMeta, parsePalette } from '@/lib/brand-kit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -37,8 +38,8 @@ type Msg = { role: 'user' | 'director'; text: string; concepts?: Piece[] };
 
 /** Cores da marca a partir do texto livre do cadastro (#hex); sem cores, a paleta Oxy. */
 function brandColors(b?: Brand) {
-  const found = (b?.colors || '').match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) || [];
-  const list = [...new Set(found.map((c) => c.toLowerCase()))];
+  // Paleta da Identidade visual: primária primeiro (#abc vira #aabbcc)
+  const list = parsePalette(b?.colors || '').map((c) => c.hex);
   return list.length ? [...list, '#ffffff', '#0f1540'].slice(0, 8) : ['#4700ff', '#0f1540', '#2563eb', '#7c3aed', '#22d3ee', '#ffffff'];
 }
 const blank = (bg: string, layout: Layout = 'manchete'): Slide => blankSlide(bg, layout);
@@ -195,11 +196,43 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
     }
   }, [brandId]);
 
-  // Fonte: a da marca (Google Fonts) quando o cadastro informa; senão a Saira do Oxyhub.
+  // Fonte: os arquivos enviados na Identidade visual da marca (prioridade); senão a fonte citada no
+  // cadastro (Google Fonts); senão a Saira do Oxyhub. Se a citada não carregar, avisa antes de trocar.
   const brandFont = (brand?.fonts || '').split(/[,;\n]/)[0].replace(/["']/g, '').trim().slice(0, 60);
   const [fontTick, setFontTick] = useState(0);
+  const fontFiles = useMemo(() => state.assets.filter((a) => a.brandId === brandId && a.category === 'font'), [state.assets, brandId]);
+  const [ownFont, setOwnFont] = useState<'none' | 'loading' | 'ok' | 'erro'>('none');
+  const [fontMissing, setFontMissing] = useState('');
   useEffect(() => {
-    if (!brandFont || !/^[\p{L}\p{N} ]+$/u.test(brandFont)) return;
+    // Troca de marca: tira as faces da marca anterior e registra as desta, todas no nome "OxyBrand"
+    // (títulos em 600–900 e textos em 100–500 quando são arquivos diferentes).
+    for (const f of [...document.fonts]) if (f.family.replace(/["']/g, '') === BRAND_FONT_FAMILY) document.fonts.delete(f);
+    if (!fontFiles.length) {
+      setOwnFont('none');
+      return;
+    }
+    let alive = true;
+    setOwnFont('loading');
+    void Promise.allSettled(
+      fontFiles.map((a) => {
+        const m = fontMeta(a);
+        return new FontFace(BRAND_FONT_FAMILY, `url(${a.url})`, { weight: fontFaceWeight(m), style: m.style }).load().then((f) => {
+          document.fonts.add(f);
+          return f;
+        });
+      }),
+    ).then((r) => {
+      if (!alive) return;
+      setOwnFont(r.some((x) => x.status === 'fulfilled') ? 'ok' : 'erro');
+      setFontTick((t) => t + 1);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [fontFiles]);
+  useEffect(() => {
+    setFontMissing('');
+    if (ownFont !== 'none' || !brandFont || !/^[\p{L}\p{N} ]+$/u.test(brandFont)) return;
     const id = 'brand-font-' + brandFont.replace(/\W+/g, '-');
     if (!document.getElementById(id)) {
       const link = document.createElement('link');
@@ -208,14 +241,22 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
       link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(brandFont)}:wght@300;400;600;700;800&display=swap`;
       document.head.appendChild(link);
     }
-    void Promise.all([document.fonts.load(`800 80px "${brandFont}"`), document.fonts.load(`400 40px "${brandFont}"`)]).then(() => setFontTick((t) => t + 1));
-  }, [brandFont]);
+    void Promise.all([document.fonts.load(`800 80px "${brandFont}"`), document.fonts.load(`400 40px "${brandFont}"`)]).then(() => {
+      setFontTick((t) => t + 1);
+      if (!document.fonts.check(`400 40px "${brandFont}"`)) setFontMissing(brandFont);
+    });
+  }, [brandFont, ownFont]);
   const base = useMemo<EnvBase>(() => {
     const page = typeof document === 'undefined' ? 'Saira, sans-serif' : getComputedStyle(document.body).fontFamily || 'Saira, sans-serif';
-    const family = brandFont && /^[\p{L}\p{N} ]+$/u.test(brandFont) ? `"${brandFont}", ${page}` : page;
+    const family =
+      ownFont === 'ok'
+        ? `"${BRAND_FONT_FAMILY}", ${page}`
+        : brandFont && !fontMissing && /^[\p{L}\p{N} ]+$/u.test(brandFont)
+          ? `"${brandFont}", ${page}`
+          : page;
     return { family, palette, logos, signature: brand?.name || '' };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brandFont, palette, logos, brand?.name, fontTick]);
+  }, [brandFont, palette, logos, brand?.name, fontTick, ownFont, fontMissing]);
 
   const total = slides.length;
   const s = slides[Math.min(current, total - 1)];
@@ -548,6 +589,13 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
       {error ? (
         <p role="alert" className="notice error mb-4">
           {error}
+        </p>
+      ) : null}
+      {fontMissing || ownFont === 'erro' ? (
+        <p role="status" className="notice mb-4">
+          {ownFont === 'erro'
+            ? 'Os arquivos de fonte da marca não carregaram. A arte está usando a Saira; confira os arquivos em Marcas → Identidade visual.'
+            : `A fonte “${fontMissing}” do cadastro não está disponível. A arte está usando a Saira; envie o arquivo da fonte em Marcas → Identidade visual.`}
         </p>
       ) : null}
       {done ? (

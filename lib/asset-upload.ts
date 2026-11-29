@@ -3,6 +3,7 @@ import { validateFileStructure } from './upload-structure';
 import type { Asset } from './types';
 import { canonicalCategory, assetCategories } from './brand-memory';
 import { textValue } from './brand-validation';
+import { isFontName, sniffFont } from './brand-kit';
 const allowed = new Map([
   ['image/png', ['png']],
   ['image/jpeg', ['jpg', 'jpeg']],
@@ -14,6 +15,13 @@ const allowed = new Map([
 export async function validateUpload(file: unknown) {
   if (!(file instanceof File) || file.size > assetLimitMB * 1024 * 1024 || !file.size)
     throw new Error(`Envie um arquivo de até ${assetLimitMB} MB.`);
+  // Fontes da marca (TTF, OTF, WOFF, WOFF2): o tipo vem do conteúdo, não do nome nem do navegador.
+  if (isFontName(file.name)) {
+    const bytes = await file.arrayBuffer();
+    const mime = sniffFont(new Uint8Array(bytes.slice(0, 12)));
+    if (!mime) throw new Error('Este arquivo não é uma fonte TTF, OTF, WOFF ou WOFF2 válida.');
+    return { file: new File([bytes], file.name, { type: mime }), bytes };
+  }
   if (
     !allowed
       .get(file.type)

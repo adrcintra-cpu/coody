@@ -3007,3 +3007,40 @@ h3 {
   .oxyhub-embed .oxy-topbar .notification-bell > span { right: -2px; top: -3px; }
 }
 .embed-only { display: none; }
+
+/* ── Identidade visual da marca (logotipos, paleta, tipografia) ─────────── */
+.brand-kit { display: grid; gap: 16px; }
+.kit-section { display: grid; gap: 14px; }
+.kit-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; }
+.kit-head h2 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+.kit-head p { margin: 0; max-width: 62ch; font-size: 13.5px; line-height: 1.55; }
+.kit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kit-actions select, .kit-colors select, .kit-logo-meta select, .kit-font-meta select, .kit-font-fields select, .kit-font-fields input, .kit-colors input:not([type="color"]) {
+  height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid rgb(15 21 64 / .1); background: rgb(255 255 255 / .7); font: inherit; font-size: 13.5px; color: inherit;
+}
+.kit-empty { margin: 0; padding: 18px; border-radius: 14px; border: 1px dashed rgb(15 21 64 / .14); font-size: 13.5px; color: #737985; }
+.kit-foot { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.kit-warn { color: #b4235a; }
+.kit-logos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.kit-logos li { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: rgb(255 255 255 / .75); box-shadow: 0 0 0 1px rgb(15 21 64 / .06); }
+.kit-logos li.on-dark { background: #1b1f2b; color: #eceef3; }
+.kit-logos img { width: 100%; height: 96px; object-fit: contain; }
+.kit-logo-meta { display: flex; align-items: center; gap: 6px; }
+.kit-logo-meta select { flex: 1; min-width: 0; }
+.kit-colors { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.kit-colors li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kit-colors input:not([type="color"]) { width: 110px; font-variant-numeric: tabular-nums; }
+.kit-colors input.invalid { border-color: #b4235a; }
+.kit-colors input[type="color"] { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; }
+.kit-swatch { width: 36px; height: 36px; flex: none; border-radius: 10px; box-shadow: inset 0 0 0 1px rgb(15 21 64 / .12); }
+.kit-pending { display: grid; gap: 12px; padding: 14px; border-radius: 16px; background: rgb(71 0 255 / .05); }
+.kit-font-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.kit-font-fields label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; }
+.kit-font-fields label.wide { grid-column: 1 / -1; }
+.kit-fonts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.kit-fonts li { display: grid; gap: 8px; padding: 14px 16px; border-radius: 16px; background: rgb(255 255 255 / .75); box-shadow: 0 0 0 1px rgb(15 21 64 / .06); }
+.kit-font-sample { font-size: 28px; line-height: 1.2; overflow-wrap: anywhere; }
+.kit-font-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; }
+.kit-font-meta select { margin-left: auto; }
+.dark .kit-logos li, .dark .kit-fonts li { background: rgb(255 255 255 / .05); box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
+.dark .kit-actions select, .dark .kit-colors select, .dark .kit-logo-meta select, .dark .kit-font-meta select, .dark .kit-font-fields select, .dark .kit-font-fields input, .dark .kit-colors input:not([type="color"]) { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .12); }
