@@ -17,3 +17,15 @@ test('apresentação: tipos de lâmina e imagem só da biblioteca', () => {
   assert.equal(d.slides[0].image, '');
   assert.equal(d.slides[1].image, '/api/assets/00000000-0000-0000-0000-000000000000');
 });
+
+test('catalog: 18 lines with descriptions, merge keeps edits', async () => {
+  const m = await import('../lib/presentations.ts');
+  const kb = m.defaultKnowledge();
+  assert.equal(kb.lines.length, 18);
+  assert.ok(kb.lines.every((l) => l.description && l.services.length));
+  const saved = { ...kb, lines: [{ name: 'Minha linha', description: 'x', services: ['a'] }, { ...kb.lines[0], description: 'editada', services: ['Custom'] }] };
+  const merged = m.mergeCatalog(m.parseKnowledge(saved));
+  assert.equal(merged.lines.length, 19);
+  assert.equal(merged.lines[1].description, 'editada');
+  assert.ok(merged.lines[1].services.includes('Custom') && merged.lines[1].services.length === kb.lines[0].services.length + 1);
+});

@@ -4,7 +4,7 @@ import { authorize, forbid } from '@/lib/auth';
 import { database } from '@/lib/repository';
 import { openaiRequest } from '@/lib/openai-client';
 import { responseText } from '@/lib/art-direction';
-import { defaultKnowledge, knowledgeForAI, parseDeck, parseKnowledge, parseSlide, SLIDE_ICONS, SLIDE_KINDS, type Deck } from '@/lib/presentations';
+import { CATALOG_VERSION, defaultKnowledge, mergeCatalog, knowledgeForAI, parseDeck, parseKnowledge, parseSlide, SLIDE_ICONS, SLIDE_KINDS, type Deck } from '@/lib/presentations';
 
 /**
  * Apresentações do OxyStudio.
@@ -31,7 +31,13 @@ async function ensure() {
 async function readKb(ws: string) {
   const row = await database().prepare('SELECT data FROM studio_knowledge WHERE workspaceId=?').bind(ws).first<{ data: string }>();
   try {
-    return row ? parseKnowledge(JSON.parse(row.data)) : defaultKnowledge();
+    if (!row) return defaultKnowledge();
+    const raw = JSON.parse(row.data);
+    const kb = parseKnowledge(raw);
+    if ((raw?.catalogVersion ?? 1) >= CATALOG_VERSION) return kb;
+    const merged = mergeCatalog(kb);
+    await database().prepare('UPDATE studio_knowledge SET data=? WHERE workspaceId=?').bind(JSON.stringify({ ...merged, catalogVersion: CATALOG_VERSION }), ws).run();
+    return merged;
   } catch {
     return defaultKnowledge();
   }
@@ -120,7 +126,7 @@ export async function PUT(request: Request) {
       const kb = parseKnowledge(data.kb);
       await database()
         .prepare('INSERT INTO studio_knowledge (workspaceId,data,updatedAt,updatedBy) VALUES (?,?,?,?) ON CONFLICT(workspaceId) DO UPDATE SET data=excluded.data, updatedAt=excluded.updatedAt, updatedBy=excluded.updatedBy')
-        .bind(ws, JSON.stringify(kb), new Date().toISOString(), user.email || '')
+        .bind(ws, JSON.stringify({ ...kb, catalogVersion: CATALOG_VERSION }), new Date().toISOString(), user.email || '')
         .run();
       return Response.json({ kb });
     }
