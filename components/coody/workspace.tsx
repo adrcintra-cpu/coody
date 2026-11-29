@@ -28,6 +28,7 @@ import {
   Wand2,
   ArrowUpRight,
   Clapperboard,
+  BookOpen,
 } from 'lucide-react';
 import Image from 'next/image';
 import { Input } from '@/components/ui/input';
@@ -51,13 +52,15 @@ import { Integrations, Settings } from './settings';
 import { ContentForm } from './forms';
 import { Create } from './create';
 import { VideoMotion } from './video-motion';
+import { Brandbook } from './brandbook';
 import { today } from '@/lib/types';
 import { activeState } from '@/lib/brand-lifecycle';
 import type { View, State, Content, Action } from '@/lib/types';
-type NavName = 'Criar' | 'Video & Motion' | 'Dashboard' | 'Pautas' | 'Calendário' | 'Conteúdos' | 'Marcas' | 'Produção' | 'Biblioteca' | 'Integrações' | 'Configurações';
+type NavName = 'Criar' | 'Video & Motion' | 'Brandbook' | 'Dashboard' | 'Pautas' | 'Calendário' | 'Conteúdos' | 'Marcas' | 'Produção' | 'Biblioteca' | 'Integrações' | 'Configurações';
 const ICON_OF: Record<NavName, typeof LayoutDashboard> = {
   Criar: Wand2,
   'Video & Motion': Clapperboard,
+  Brandbook: BookOpen,
   Dashboard: LayoutDashboard,
   Pautas: Inbox,
   Calendário: CalendarDays,
@@ -72,7 +75,7 @@ const ICON_OF: Record<NavName, typeof LayoutDashboard> = {
 // OxyStudio simplificado (24/11/2026): criar, ver no calendário (OxyCalendar) e cuidar das marcas.
 // As outras telas continuam no endereço (#Produção, #Biblioteca…) para links antigos e notificações.
 const GROUPS: { label: string; items: NavName[] }[] = [
-  { label: 'Estúdio', items: ['Criar', 'Video & Motion', 'Calendário', 'Marcas'] },
+  { label: 'Estúdio', items: ['Criar', 'Video & Motion', 'Brandbook', 'Calendário', 'Marcas'] },
 ];
 export default function Workspace() {
   const [view, setView] = useState<View>('Criar');
@@ -503,6 +506,8 @@ export default function Workspace() {
             <Create state={visible} act={act} reload={reload} />
           ) : view === 'Video & Motion' ? (
             <VideoMotion state={visible} act={act} reload={reload} />
+          ) : view === 'Brandbook' ? (
+            <Brandbook state={visible} act={act} reload={reload} />
           ) : view === 'Dashboard' ? (
             <Dashboard
               state={visible}

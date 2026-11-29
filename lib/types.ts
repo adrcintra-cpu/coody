@@ -177,6 +177,7 @@ export type State = {
 export type View =
   | 'Criar'
   | 'Video & Motion'
+  | 'Brandbook'
   | 'Dashboard'
   | 'Pautas'
   | 'Planejamento'
