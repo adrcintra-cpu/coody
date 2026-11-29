@@ -3172,3 +3172,4 @@ html.dark .bb-page h1, html.dark .bb-page h2, html.dark .bb-page h3 { color: inh
 .bb-foot { align-items: center; }
 .bb-foot-brand { display: inline-flex; align-items: center; gap: 16px; }
 .bb-lead { max-height: 560px; overflow: hidden; }
+.bb-font-warn { margin: 0; } @media print { body.bb-printing .bb-font-warn { display: none !important; } }

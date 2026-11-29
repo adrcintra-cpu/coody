@@ -211,7 +211,21 @@ export function Brandbook({ state, act, reload }: { state: State; act: Action; r
 
 /* ---------------- páginas ---------------- */
 
-type Fonts = { title: string; text: string; list: (FontMeta & { id: string; face: string })[] };
+type Fonts = { title: string; text: string; list: (FontMeta & { id: string; face: string })[]; source: 'arquivos' | 'google' | 'nenhuma'; web: string[] };
+
+/** Nomes de família citados no texto livre do cadastro (sem pesos, papéis e observações). */
+export function fontCandidates(text: string): string[] {
+  const out: string[] = [];
+  for (let part of text.split(/[,;\n/|+]|\s+e\s+|\s+-\s+/)) {
+    part = part.replace(/^[^:]*:/, (m) => (/[a-z]/i.test(m) && part.indexOf(':') < 30 ? '' : m));
+    part = part.replace(/\(.*?\)/g, ' ').replace(/["'“”]/g, ' ');
+    part = part.replace(/\b(fonte|fontes|principal|secund[aá]ria|t[ií]tulos?|textos?|corpo|n[uú]meros|para|em|de|da|do|usar|use|família|familia|tipografia)\b/gi, ' ');
+    part = part.replace(/\b(thin|extra ?light|light|regular|book|medium|semi ?bold|bold|extra ?bold|black|heavy|italic|it[aá]lico|\d{3})\b/gi, ' ');
+    const name = part.replace(/\s+/g, ' ').trim();
+    if (name && /^[\p{L}\p{N} ]{2,40}$/u.test(name) && name.split(' ').length <= 4 && !out.some((x) => x.toLowerCase() === name.toLowerCase())) out.push(name);
+  }
+  return out.slice(0, 4);
+}
 
 function useBrandFonts(brand: Brand, fonts: Asset[]): Fonts {
   const [ready, setReady] = useState(0);
@@ -229,22 +243,39 @@ function useBrandFonts(brand: Brand, fonts: Asset[]): Fonts {
       alive = false;
     };
   }, [list]);
-  // Sem arquivo: tenta a fonte citada no cadastro (Google Fonts)
-  const declared = (brand.fonts || '').split(/[,;\n]/)[0].replace(/["']/g, '').trim();
+  // Sem arquivo: as fontes citadas no cadastro da marca (Google Fonts). O texto do cadastro é livre
+  // ("Títulos: Montserrat Bold; textos em Open Sans"), então extrai os nomes e confere quais carregam.
+  const candidates = useMemo(() => fontCandidates(brand.fonts || ''), [brand.fonts]);
+  const [web, setWeb] = useState<string[]>([]);
   useEffect(() => {
-    if (list.length || !declared || !/^[\p{L}\p{N} ]+$/u.test(declared)) return;
-    const id = 'bb-gf-' + declared.replace(/\W+/g, '-');
-    if (document.getElementById(id)) return;
-    const link = document.createElement('link');
-    link.id = id;
-    link.rel = 'stylesheet';
-    link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(declared)}:wght@300;400;600;700;800&display=swap`;
-    document.head.appendChild(link);
-  }, [list.length, declared]);
+    if (list.length || !candidates.length) {
+      setWeb([]);
+      return;
+    }
+    let alive = true;
+    for (const name of candidates) {
+      const id = 'bb-gf-' + name.replace(/\W+/g, '-');
+      if (document.getElementById(id)) continue;
+      const link = document.createElement('link');
+      link.id = id;
+      link.rel = 'stylesheet';
+      link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name)}:ital,wght@0,300;0,400;0,600;0,700;0,800;1,400&display=swap`;
+      document.head.appendChild(link);
+    }
+    // Espera as folhas e tenta carregar cada família; fica só com as que existem de verdade
+    const t = setTimeout(() => {
+      void Promise.all(candidates.map((n) => document.fonts.load(`700 40px "${n}"`).then((r) => (r.length ? n : '')).catch(() => ''))).then((ok) => alive && setWeb(ok.filter(Boolean)));
+    }, 600);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [list.length, candidates]);
   void ready;
   const by = (role: string) => list.find((f) => f.role === role) || list.find((f) => f.role === 'Todos os textos') || list[0];
-  const fam = (f?: { face: string }) => (f ? `"${f.face}", Saira, sans-serif` : declared ? `"${declared}", Saira, sans-serif` : 'Saira, sans-serif');
-  return { title: fam(by('Títulos')), text: fam(by('Textos')), list };
+  const fam = (f?: { face: string }, i = 0) => (f ? `"${f.face}", sans-serif` : web.length ? `"${web[Math.min(i, web.length - 1)]}", sans-serif` : 'sans-serif');
+  const source = list.length ? 'arquivos' : web.length ? 'google' : 'nenhuma';
+  return { title: fam(by('Títulos'), 0), text: fam(by('Textos'), 1), list, source, web };
 }
 
 function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asset[] }) {
@@ -300,6 +331,7 @@ function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asse
   }, []);
 
   const T: CSSProperties = { fontFamily: fonts.title };
+  const noFont = fonts.source === 'nenhuma';
   const B: CSSProperties = { fontFamily: fonts.text };
   const off = main ? 1 : 0; // a página de usos incorretos só existe com logo
   const Page = ({ no, children, bg = '#ffffff', ink = '#14171f', label }: { no: number; children: ReactNode; bg?: string; ink?: string; label?: string }) => {
@@ -327,6 +359,11 @@ function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asse
 
   return (
     <div ref={box} className="bb-pages">
+      {noFont ? (
+        <div className="notice bb-font-warn" role="status">
+          Não encontrei as fontes da marca{brand.fonts ? ` (“${brand.fonts.slice(0, 80)}”)` : ''}. Envie os arquivos das fontes em “Logo, cores e fontes” para o manual sair com a tipografia oficial.
+        </div>
+      ) : null}
       {/* 1. Capa */}
       <Page no={1} bg={primary} ink={onPrimary}>
         <div className="bb-cover">
