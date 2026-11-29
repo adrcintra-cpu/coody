@@ -5,6 +5,7 @@ import type { Action, Asset, Brand, State } from '@/lib/types';
 import { contrast, fontMeta, logoVariant, parsePalette, type FontMeta } from '@/lib/brand-kit';
 import { BRANDBOOK_FIELDS, colorCodes, type Brandbook as Book } from '@/lib/brandbook';
 import { BrandKit } from './brand-kit';
+import { imageLuma } from './art-layouts';
 import { can } from '@/lib/permissions';
 
 /**
@@ -254,6 +255,33 @@ function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asse
   const byVariant = (v: string) => logos.find((l) => logoVariant(l) === v);
   const main = byVariant('Principal') || byVariant('Horizontal') || byVariant('Positiva') || logos.find((l) => logoVariant(l) !== 'Negativa') || logos[0];
   const negative = byVariant('Negativa');
+  // Luminância real de cada arquivo de logo: em fundo escuro entra o mais claro, em fundo claro o mais escuro
+  const [lumas, setLumas] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let alive = true;
+    for (const l of logos) {
+      if (lumas[l.id] !== undefined) continue;
+      const img = new Image();
+      img.onload = () => alive && setLumas((m) => ({ ...m, [l.id]: imageLuma(img) }));
+      img.src = l.url;
+    }
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logos.map((l) => l.id).join()]);
+  const logoFor = (bg: string) => {
+    const dark = contrast('#ffffff', bg) >= 3;
+    const named = dark ? negative : main;
+    if (named && (lumas[named.id] === undefined || (dark ? lumas[named.id] > 140 : lumas[named.id] < 170))) return named;
+    const known = logos.filter((l) => lumas[l.id] !== undefined);
+    if (!known.length) return named;
+    const best = [...known].sort((a, b) => (dark ? lumas[b.id] - lumas[a.id] : lumas[a.id] - lumas[b.id]))[0];
+    // Só usa se de fato contrasta; senão é melhor mostrar o nome do que um logo invisível
+    return dark ? (lumas[best.id] > 140 ? best : undefined) : lumas[best.id] < 170 ? best : undefined;
+  };
+  const rich = (t: string) =>
+    t.split(/(\*\*[^*]+\*\*)/g).map((part, i) => (part.startsWith('**') && part.endsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : part.replace(/\*/g, '')));
   const fonts = useBrandFonts(
     brand,
     assets.filter((a) => a.category === 'font'),
@@ -279,10 +307,14 @@ function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asse
     return (
       <div className="bb-frame" style={{ width: PW * scale, height: PH * scale }}>
         <div className="bb-page" style={{ background: bg, color: ink, transform: `scale(${scale})`, ...B }}>
+          {bg === '#ffffff' ? <div className="bb-accent" style={{ background: primary }} /> : null}
           {label ? <div className="bb-label" style={{ color: ink === '#ffffff' ? 'rgba(255,255,255,.7)' : primary }}>{label}</div> : null}
           {children}
           <div className="bb-foot" style={{ color: ink === '#ffffff' ? 'rgba(255,255,255,.7)' : '#737985' }}>
-            <span>{brand.name} · Manual da marca</span>
+            <span className="bb-foot-brand">
+              {no > 1 && logoFor(bg) ? <img src={logoFor(bg)!.url} alt="" style={{ height: 30, width: 'auto' }} /> : null}
+              Manual da marca
+            </span>
             <span>{num}</span>
           </div>
         </div>
@@ -302,7 +334,7 @@ function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asse
           <p style={{ ...T, opacity: 0.85 }}>{brand.name}</p>
         </div>
         <div className="bb-cover-foot">
-          {onPrimary === '#ffffff' ? negative ? <Logo a={negative} h={56} /> : null : <Logo a={main} h={56} />}
+          {logoFor(primary) ? <Logo a={logoFor(primary)} h={96} /> : <strong style={{ ...T, fontSize: 40 }}>{brand.name}</strong>}
           <span>
             V {book.version} · {date}
           </span>
@@ -313,7 +345,7 @@ function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asse
       <Page no={2} label="A marca">
         <div className="bb-two">
           <h2 style={T}>{brand.name}</h2>
-          <p className="bb-lead">{book.intro || 'Escreva quem é a marca em “Textos do manual”.'}</p>
+          <p className="bb-lead bb-pre" style={{ fontSize: book.intro.length > 700 ? 20 : book.intro.length > 400 ? 24 : 30 }}>{book.intro ? rich(book.intro) : 'Escreva quem é a marca em “Textos do manual”.'}</p>
         </div>
       </Page>
 
@@ -322,10 +354,10 @@ function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asse
         <div className="bb-two">
           <div>
             <h2 style={T}>O básico</h2>
-            {book.logoAbout ? <p className="bb-body">{book.logoAbout}</p> : null}
+            {book.logoAbout ? <p className="bb-body">{rich(book.logoAbout)}</p> : null}
             <ul className="bb-rules">
               {rules.map((r) => (
-                <li key={r}>{r}</li>
+                <li key={r}>{rich(r)}</li>
               ))}
             </ul>
           </div>
@@ -420,7 +452,7 @@ function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asse
       <Page no={6 + off} label="Cores">
         <div className="bb-colors-head">
           <h2 style={T}>Paleta de cores</h2>
-          {book.colorAbout ? <p className="bb-body">{book.colorAbout}</p> : null}
+          {book.colorAbout ? <p className="bb-body">{rich(book.colorAbout)}</p> : null}
         </div>
         {palette.length ? (
           <div className="bb-colors">
@@ -448,7 +480,7 @@ function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asse
         <div className="bb-two">
           <div>
             <h2 style={T}>Tipografia</h2>
-            {book.typeAbout ? <p className="bb-body">{book.typeAbout}</p> : null}
+            {book.typeAbout ? <p className="bb-body">{rich(book.typeAbout)}</p> : null}
             <ul className="bb-fontlist">
               {fonts.list.length ? (
                 fonts.list.map((f) => (
@@ -480,14 +512,14 @@ function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asse
       <Page no={8 + off} label="Comunicação">
         <div className="bb-two">
           <h2 style={T}>Tom de voz</h2>
-          <p className="bb-lead bb-pre">{book.voiceAbout || 'Escreva como a marca fala em “Textos do manual”.'}</p>
+          <p className="bb-lead bb-pre" style={{ fontSize: book.voiceAbout.length > 700 ? 20 : book.voiceAbout.length > 400 ? 24 : 30 }}>{book.voiceAbout ? rich(book.voiceAbout) : 'Escreva como a marca fala em “Textos do manual”.'}</p>
         </div>
       </Page>
 
       {/* 10. Contracapa */}
       <Page no={9 + off} bg={primary} ink={onPrimary}>
         <div className="bb-back">
-          {onPrimary === '#ffffff' ? negative ? <Logo a={negative} h={90} /> : <p style={T}>{brand.name}</p> : <Logo a={main} h={90} />}
+          {logoFor(primary) ? <Logo a={logoFor(primary)} h={130} /> : <p style={{ ...T, fontSize: 64, margin: 0 }}>{brand.name}</p>}
           {book.closing ? <p>{book.closing}</p> : null}
         </div>
       </Page>
