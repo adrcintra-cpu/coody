@@ -251,7 +251,14 @@ function KnowledgeEditor({ kb, brands, canEdit, onSaved }: { kb: Knowledge; bran
             <p className="muted">A linha escolhida define o tema da apresentação. Vieram do catálogo do OxyProposal; edite, crie ou remova.</p>
           </div>
           {canEdit && (
-            <button className="outline-btn" onClick={() => set({ lines: [...d.lines, { name: 'Nova linha', description: '', services: [] }] })}>
+            <button
+              className="outline-btn"
+              onClick={() => {
+                // A nova linha entra no topo da lista (eram 17 linhas: no fim ela ficava fora da tela)
+                set({ lines: [{ name: '', description: '', services: [] }, ...d.lines] });
+                setTimeout(() => document.getElementById('kb-line-0')?.focus(), 0);
+              }}
+            >
               <Plus size={16} /> Adicionar linha
             </button>
           )}
@@ -260,7 +267,7 @@ function KnowledgeEditor({ kb, brands, canEdit, onSaved }: { kb: Knowledge; bran
           {d.lines.map((l, i) => (
             <li key={i}>
               <div className="pres-line-head">
-                <input value={l.name} disabled={!canEdit} aria-label="Nome da linha" onChange={(e) => set({ lines: d.lines.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+                <input id={`kb-line-${i}`} value={l.name} placeholder="Nome da linha (ex.: Marketing para clínicas)" disabled={!canEdit} aria-label="Nome da linha" onChange={(e) => set({ lines: d.lines.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
                 {canEdit && (
                   <button className="text-btn" aria-label={`Remover ${l.name}`} onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })}>
                     <Trash2 size={15} />
