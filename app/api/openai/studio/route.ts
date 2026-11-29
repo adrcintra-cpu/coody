@@ -163,6 +163,47 @@ export async function POST(request: Request) {
     if (!apiKey()) throw new Error('Configure a chave OpenAI para usar o Diretor de Criação.');
     const dna = parseDNA(brand.artDNA);
 
+    if (data.action === 'artEdit') {
+      // Ajuste pontual numa arte já criada: muda só o que foi pedido e mantém o resto igual.
+      const instruction = str(data.instruction, 600);
+      if (!instruction) throw new Error('Escreva o ajuste que a arte precisa.');
+      const id = typeof data.assetId === 'string' && /^[0-9a-f-]{36}$/.test(data.assetId) ? data.assetId : '';
+      const row = id
+        ? await database().prepare("SELECT id, name FROM brand_assets WHERE id=? AND brandId=? AND mime='image/png'").bind(id, brand.id).first<{ id: string; name: string }>()
+        : null;
+      if (!row) throw new Error('Arte não encontrada. Crie a arte com IA antes de ajustar.');
+      const object = await bucket().get('brands/' + brand.id + '/' + row.id);
+      if (!object) throw new Error('O arquivo da arte não está disponível.');
+      const form = new FormData();
+      form.append('model', EDIT_MODEL);
+      form.append('n', '1');
+      form.append('size', '1024x1280');
+      form.append('quality', 'high');
+      form.append('output_format', 'png');
+      form.append(
+        'prompt',
+        'Edite ESTA arte aplicando SOMENTE o ajuste pedido abaixo. Mantenha todo o resto exatamente igual: composição, enquadramento, cores, imagem, tipografia e os textos (mesma grafia). ' +
+          'Não acrescente texto, logotipo, moldura ou elemento novo que não tenha sido pedido. A faixa inferior esquerda continua livre para o logo oficial. Ajuste: ' +
+          instruction,
+      );
+      form.append('image[]', new File([await object.arrayBuffer()], 'arte.png', { type: 'image/png' }));
+      const result = await openaiRequest(apiKey(), 'images/edits', form);
+      const encoded = (result.data as { b64_json?: string }[] | undefined)?.[0]?.b64_json;
+      if (!encoded || encoded.length > 28 * 1024 * 1024) throw new OpenAIError('A OpenAI devolveu uma imagem vazia ou muito grande.');
+      const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+      const file = new File([bytes], 'arte-ia-ajuste.png', { type: 'image/png' });
+      await validateUpload(file);
+      const asset = assetRecord(file, brand.id, {
+        name: ('Criar · arte IA (ajuste) · ' + instruction).slice(0, 200),
+        category: 'visual_reference',
+        description: instruction,
+        aiNotes: ('Ajuste da arte ' + row.id + ' feito com OpenAI no Criar. Confira o texto da imagem antes de aprovar.').slice(0, 2000),
+      });
+      await bucket().put('brands/' + brand.id + '/' + asset.id, bytes, { httpMetadata: { contentType: 'image/png' } });
+      await insert('brand_assets', asset).run();
+      return Response.json({ url: asset.url, assetId: asset.id });
+    }
+
     if (data.action === 'art') {
       // Arte completa da lâmina (composição, imagem e texto) criada pela IA a partir das referências
       // escolhidas da biblioteca da marca. O logotipo NÃO é desenhado pela IA: o oficial entra por cima
@@ -214,7 +255,7 @@ export async function POST(request: Request) {
         (eyebrow ? 'sobretítulo pequeno: ' + JSON.stringify(eyebrow) + '; ' : '') +
         (title ? 'título: ' + JSON.stringify(title) + '; ' : '') +
         (text ? 'texto de apoio: ' + JSON.stringify(text) + '. ' : '. ') +
-        'NÃO desenhe logotipo, símbolo da marca nem o nome da marca: o logo oficial será aplicado depois. Deixe LIVRE e calma a faixa inferior esquerda (cerca de 30% da largura e 10% da altura) para o logo. ' +
+        'NÃO desenhe logotipo, símbolo da marca nem o nome da marca: o logo oficial será aplicado depois. Deixe LIVRE e calma a faixa inferior esquerda (cerca de 30% da largura e 10% da altura) para o logo: só o fundo da imagem ali, sem moldura, caixa, contorno, linha, selo ou espaço reservado desenhado. ' +
         'Paleta da marca: ' + (brand.colors || 'livre') + '. Direção visual da marca: ' + (brand.direction || dna.photoStyle || 'livre') + '. ' +
         genericRule(dna) +
         (prompt ? ' Ideia da arte: ' + prompt : '');

@@ -190,7 +190,9 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
   const [chat, setChat] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
-  const [busy, setBusy] = useState<'' | 'image' | 'subject' | 'save' | 'download' | 'upload' | 'art' | 'arts'>('');
+  const [busy, setBusy] = useState<'' | 'image' | 'subject' | 'save' | 'download' | 'upload' | 'art' | 'arts' | 'edit'>('');
+  const [artEdit, setArtEdit] = useState('');
+  const [artHistory, setArtHistory] = useState<Record<number, string[]>>({});
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const chatEnd = useRef<HTMLDivElement>(null);
@@ -401,6 +403,37 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
   };
   /** Gera as lâminas indicadas, uma por vez (a 1ª serve de base visual para as outras). */
   const [artProgress, setArtProgress] = useState('');
+  /** Ajuste pontual na arte da lâmina atual (o resto da arte fica igual). Guarda a anterior para desfazer. */
+  const adjustArt = async () => {
+    const instruction = artEdit.trim();
+    if (!instruction || !s.image) return;
+    setBusy('edit');
+    setError('');
+    try {
+      const r = await fetch('/api/openai/studio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'artEdit', brandId, assetId: assetIdOf(s.image), instruction }),
+      });
+      const j = (await r.json()) as { url?: string; error?: string };
+      if (!r.ok || !j.url) throw new Error(j.error || 'Não consegui ajustar a arte.');
+      const prev = s.image;
+      setArtHistory((h) => ({ ...h, [current]: [...(h[current] || []), prev].slice(-10) }));
+      patch({ image: j.url });
+      setArtEdit('');
+      await reload().catch(() => undefined);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não consegui ajustar a arte.');
+    } finally {
+      setBusy('');
+    }
+  };
+  const undoArt = () => {
+    const list = artHistory[current] || [];
+    if (!list.length) return;
+    patch({ image: list[list.length - 1] });
+    setArtHistory((h) => ({ ...h, [current]: list.slice(0, -1) }));
+  };
   const generateArts = async (which: number[], list: Slide[] = slides, prompt = imagePrompt) => {
     setBusy(which.length > 1 ? 'arts' : 'art');
     setError('');
@@ -615,6 +648,33 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
   // (sobretítulo, título, texto) vai escrito na arte; o logo oficial entra por cima, aqui no editor.
   const aiPanel = (
     <div className="space-y-3">
+      {s.image ? (
+        <div className="space-y-2 rounded-[16px] bg-[rgb(71_0_255/.04)] p-3 shadow-[0_0_0_1px_rgb(71_0_255/.12)]">
+          <span className={label + ' !mb-0'}>Ajustar esta arte</span>
+          <textarea
+            rows={2}
+            value={artEdit}
+            onChange={(e) => setArtEdit(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void adjustArt();
+            }}
+            maxLength={600}
+            placeholder="Ex.: tire a linha atrás do logo; deixe o céu mais escuro; aumente o foguete; troque “MOVIMENTO” por “IMPULSO”"
+            className={field + ' resize-none'}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="create-btn" disabled={!!busy || !artEdit.trim()} onClick={() => void adjustArt()}>
+              {busy === 'edit' ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />} {busy === 'edit' ? 'Ajustando…' : 'Aplicar ajuste'}
+            </button>
+            {(artHistory[current] || []).length ? (
+              <button type="button" className="outline-btn" disabled={!!busy} onClick={undoArt}>
+                Desfazer
+              </button>
+            ) : null}
+          </div>
+          <p className="text-[12px] text-[#737985]">A IA muda só o que você pedir e mantém o resto da arte. Leva cerca de 1 minuto.</p>
+        </div>
+      ) : null}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className={label + ' !mb-0'}>Referências de estilo ({refs.length}/6)</span>
