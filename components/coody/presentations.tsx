@@ -119,7 +119,25 @@ export function Presentations({ state, reload }: { state: State; reload: () => P
         ) : decks.length ? (
           <ul className="pres-list">
             {decks.map((d) => (
-              <li key={d.id}>
+              <li key={d.id} className="pres-item">
+                {canEdit && (
+                  <button
+                    className="pres-del"
+                    aria-label={`Excluir ${d.title}`}
+                    title="Excluir apresentação"
+                    onClick={async () => {
+                      if (!window.confirm(`Excluir “${d.title}”? Não dá para desfazer.`)) return;
+                      try {
+                        await api({ method: 'DELETE', body: JSON.stringify({ id: d.id }) });
+                        setDecks((list) => (list || []).filter((x) => x.id !== d.id));
+                      } catch (e) {
+                        setError(e instanceof Error ? e.message : String(e));
+                      }
+                    }}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
                 <button className="panel pres-card" onClick={() => void open(d.id)}>
                   <Presentation size={20} />
                   <strong>{d.title}</strong>

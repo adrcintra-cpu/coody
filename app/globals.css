@@ -3272,3 +3272,8 @@ html.dark .pres-title { color: #eceef3 !important; }
 .pres-icon { width: 68px; height: 68px; border-radius: 18px; display: grid; place-items: center; }
 .pres-steps li small { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .pres-numbers div svg { margin-bottom: 4px; }
+.pres-item { position: relative; }
+.pres-del { position: absolute; top: 14px; right: 14px; z-index: 2; width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; color: #b4235a; background: rgb(255 255 255 / .6); opacity: .75; }
+.pres-del:hover { opacity: 1; background: #fde7ef; }
+html.dark .pres-del { color: #f2819f; background: rgb(255 255 255 / .06); }
+html.dark .pres-del:hover { background: rgb(242 129 159 / .15); }
