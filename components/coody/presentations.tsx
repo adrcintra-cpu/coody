@@ -1,0 +1,758 @@
+'use client';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpenText, Check, Copy, Download, ImagePlus, LoaderCircle, Plus, Presentation, Sparkles, Trash2 } from 'lucide-react';
+import type { Asset, Brand, State } from '@/lib/types';
+import { contrast, parsePalette } from '@/lib/brand-kit';
+import { SLIDE_KINDS, type Deck, type DeckSlide, type Knowledge, type SlideKind } from '@/lib/presentations';
+import { PH, PW, useBrandFonts, useLogoPicker } from './brandbook';
+import { can } from '@/lib/permissions';
+
+/**
+ * Apresentações: a IA monta a apresentação com a base de conhecimento da empresa (quem apresenta),
+ * a linha de serviço escolhida e o cliente. A identidade visual é a da marca que apresenta (logo,
+ * cores e fontes reais). Prévia em páginas 16:9 e exportação em PDF (mesmo HTML).
+ */
+const KIND_LABEL: Record<SlideKind, string> = {
+  capa: 'Capa',
+  secao: 'Seção',
+  texto: 'Texto',
+  topicos: 'Tópicos',
+  numeros: 'Números',
+  etapas: 'Etapas',
+  comparacao: 'Comparação',
+  citacao: 'Frase',
+  imagem: 'Imagem',
+  cta: 'Próximo passo',
+};
+type Summary = { id: string; title: string; line: string; clientName: string; clientBrandId: string; slides: number; updatedAt: string };
+
+async function api<T>(init?: RequestInit & { query?: string }): Promise<T> {
+  const r = await fetch('/api/presentations' + (init?.query || ''), { ...init, headers: { 'content-type': 'application/json', ...(init?.headers || {}) } });
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string };
+  if (!r.ok) throw new Error(j.error || 'Falha na comunicação.');
+  return j;
+}
+
+export function Presentations({ state, reload }: { state: State; reload: () => Promise<void> }) {
+  const canEdit = can(state.user?.role, 'edit');
+  const [kb, setKb] = useState<Knowledge | null>(null);
+  const [decks, setDecks] = useState<Summary[] | null>(null);
+  const [view, setView] = useState<'lista' | 'nova' | 'base' | 'deck'>('lista');
+  const [deck, setDeck] = useState<Deck | null>(null);
+  const [error, setError] = useState('');
+
+  const load = async () => {
+    try {
+      const [k, d] = await Promise.all([api<{ kb: Knowledge }>({ query: '?kb=1' }), api<{ decks: Summary[] }>()]);
+      setKb(k.kb);
+      setDecks(d.decks);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const open = async (id: string) => {
+    setError('');
+    try {
+      const { deck } = await api<{ deck: Deck }>({ query: '?id=' + encodeURIComponent(id) });
+      setDeck(deck);
+      setView('deck');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const presenter = useMemo(() => {
+    const byId = state.brands.find((b) => b.id === kb?.presenterBrandId);
+    return byId || state.brands.find((b) => b.name.trim().toLowerCase() === (kb?.company || 'oxycom').trim().toLowerCase()) || state.brands[0];
+  }, [state.brands, kb]);
+
+  return (
+    <div className="presentations-page">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">{kb?.company || 'OxyStudio'}</p>
+          <h1>Apresentações</h1>
+          <p>Escolha a linha e o cliente: a IA monta a apresentação com o perfil da empresa e a identidade visual da marca.</p>
+        </div>
+        <div className="kit-actions">
+          {view !== 'lista' ? (
+            <button className="outline-btn" onClick={() => { setView('lista'); void load(); }}>
+              <ArrowLeft size={16} /> Apresentações
+            </button>
+          ) : null}
+          {view === 'lista' ? (
+            <>
+              <button className="outline-btn" onClick={() => setView('base')}>
+                <BookOpenText size={16} /> Base de conhecimento
+              </button>
+              {canEdit && (
+                <button className="create-btn" disabled={!kb} onClick={() => setView('nova')}>
+                  <Plus size={16} /> Nova apresentação
+                </button>
+              )}
+            </>
+          ) : null}
+        </div>
+      </div>
+      {error && (
+        <div className="notice error" role="alert">
+          <span>{error}</span>
+        </div>
+      )}
+
+      {view === 'lista' ? (
+        decks === null ? (
+          <div className="panel">Abrindo…</div>
+        ) : decks.length ? (
+          <ul className="pres-list">
+            {decks.map((d) => (
+              <li key={d.id}>
+                <button className="panel pres-card" onClick={() => void open(d.id)}>
+                  <Presentation size={20} />
+                  <strong>{d.title}</strong>
+                  <span className="muted">
+                    {d.clientName || 'Sem cliente'} · {d.line} · {d.slides} lâminas
+                  </span>
+                  <span className="muted">Atualizada em {new Date(d.updatedAt).toLocaleDateString('pt-BR')}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="panel pres-empty">
+            <Presentation size={22} />
+            <div>
+              <strong>Nenhuma apresentação ainda.</strong>
+              <p className="muted">Confira a base de conhecimento (sobre a empresa, diferenciais, cases e linhas) e crie a primeira.</p>
+            </div>
+          </div>
+        )
+      ) : null}
+
+      {view === 'base' && kb ? <KnowledgeEditor kb={kb} brands={state.brands} canEdit={canEdit} onSaved={(k) => setKb(k)} /> : null}
+      {view === 'nova' && kb ? (
+        <NewDeck
+          kb={kb}
+          brands={state.brands}
+          onCreated={(d) => {
+            setDeck(d);
+            setView('deck');
+          }}
+        />
+      ) : null}
+      {view === 'deck' && deck && kb && presenter ? (
+        <DeckEditor
+          key={deck.id}
+          deck={deck}
+          kb={kb}
+          presenter={presenter}
+          state={state}
+          canEdit={canEdit}
+          reload={reload}
+          onDeleted={() => {
+            setView('lista');
+            void load();
+          }}
+        />
+      ) : null}
+      {view === 'deck' && !presenter ? <div className="panel">Cadastre a marca da empresa (ex.: Oxycom) em Marcas para vestir as apresentações.</div> : null}
+    </div>
+  );
+}
+
+/* ---------------- base de conhecimento ---------------- */
+
+function KnowledgeEditor({ kb, brands, canEdit, onSaved }: { kb: Knowledge; brands: Brand[]; canEdit: boolean; onSaved: (k: Knowledge) => void }) {
+  const [d, setD] = useState<Knowledge>(kb);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const dirty = JSON.stringify(d) !== JSON.stringify(kb);
+  const set = (p: Partial<Knowledge>) => setD((x) => ({ ...x, ...p }));
+  const save = async () => {
+    setBusy(true);
+    setMsg('');
+    try {
+      const { kb: saved } = await api<{ kb: Knowledge }>({ method: 'PUT', body: JSON.stringify({ kb: d }) });
+      setD(saved);
+      onSaved(saved);
+      setMsg('Base de conhecimento salva.');
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const field = (k: keyof Knowledge, label: string, rows: number, hint: string) => (
+    <label className="pres-field">
+      <span>{label}</span>
+      {rows > 1 ? (
+        <textarea rows={rows} value={String(d[k] ?? '')} disabled={!canEdit} placeholder={hint} onChange={(e) => set({ [k]: e.target.value } as Partial<Knowledge>)} />
+      ) : (
+        <input value={String(d[k] ?? '')} disabled={!canEdit} placeholder={hint} onChange={(e) => set({ [k]: e.target.value } as Partial<Knowledge>)} />
+      )}
+    </label>
+  );
+  return (
+    <div className="pres-kb">
+      <section className="panel pres-section">
+        <header className="kit-head">
+          <div>
+            <h2>A empresa</h2>
+            <p className="muted">É daqui que a IA tira o perfil da empresa. Números e cases só entram nas apresentações se estiverem escritos aqui.</p>
+          </div>
+          {canEdit && (
+            <button className="create-btn" disabled={!dirty || busy} onClick={() => void save()}>
+              {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />} {dirty ? 'Salvar' : 'Salvo'}
+            </button>
+          )}
+        </header>
+        {msg ? <p className="muted">{msg}</p> : null}
+        <div className="pres-grid">
+          {field('company', 'Empresa', 1, 'Oxycom')}
+          {field('tagline', 'Slogan', 1, 'Tecnologia • Marketing • IA')}
+          {field('website', 'Site', 1, 'oxycom.tech')}
+          {field('contact', 'Contato para o fim da apresentação', 1, 'Nome · e-mail · WhatsApp')}
+          <label className="pres-field">
+            <span>Identidade visual das apresentações</span>
+            <select value={d.presenterBrandId} disabled={!canEdit} onChange={(e) => set({ presenterBrandId: e.target.value })}>
+              <option value="">Automático (marca com o nome da empresa)</option>
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {field('about', 'Sobre a empresa', 5, 'Quem somos, o que fazemos, para quem.')}
+        {field('differentials', 'Diferenciais', 4, 'Um por linha.')}
+        {field('methodology', 'Metodologia / como trabalhamos', 4, 'Etapas do trabalho, uma por linha.')}
+        {field('cases', 'Cases e clientes (só reais)', 5, 'Cliente · desafio · o que foi feito · resultado (com número verificado).')}
+        {field('numbers', 'Números verificados', 3, 'Ex.: 120 projetos entregues; 8 anos de mercado.')}
+      </section>
+
+      <section className="panel pres-section">
+        <header className="kit-head">
+          <div>
+            <h2>Linhas de serviço</h2>
+            <p className="muted">A linha escolhida define o tema da apresentação. Vieram do catálogo do OxyProposal; edite, crie ou remova.</p>
+          </div>
+          {canEdit && (
+            <button className="outline-btn" onClick={() => set({ lines: [...d.lines, { name: 'Nova linha', description: '', services: [] }] })}>
+              <Plus size={16} /> Adicionar linha
+            </button>
+          )}
+        </header>
+        <ul className="pres-lines">
+          {d.lines.map((l, i) => (
+            <li key={i}>
+              <div className="pres-line-head">
+                <input value={l.name} disabled={!canEdit} aria-label="Nome da linha" onChange={(e) => set({ lines: d.lines.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+                {canEdit && (
+                  <button className="text-btn" aria-label={`Remover ${l.name}`} onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })}>
+                    <Trash2 size={15} />
+                  </button>
+                )}
+              </div>
+              <textarea rows={2} value={l.description} disabled={!canEdit} placeholder="O que a linha resolve, para quem e como (opcional)" onChange={(e) => set({ lines: d.lines.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)) })} />
+              <textarea
+                rows={3}
+                value={l.services.join('\n')}
+                disabled={!canEdit}
+                placeholder="Serviços, um por linha"
+                onChange={(e) => set({ lines: d.lines.map((x, j) => (j === i ? { ...x, services: e.target.value.split('\n') } : x)) })}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+/* ---------------- nova apresentação ---------------- */
+
+function NewDeck({ kb, brands, onCreated }: { kb: Knowledge; brands: Brand[]; onCreated: (d: Deck) => void }) {
+  const [line, setLine] = useState(kb.lines[0]?.name || '');
+  const [clientBrandId, setClientBrandId] = useState('');
+  const [clientName, setClientName] = useState('');
+  const [clientSegment, setClientSegment] = useState('');
+  const [objective, setObjective] = useState('');
+  const [audience, setAudience] = useState('');
+  const [slides, setSlides] = useState(10);
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const go = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const { deck } = await api<{ deck: Deck }>({ method: 'POST', body: JSON.stringify({ action: 'generate', line, clientBrandId, clientName, clientSegment, objective, audience, slides, notes }) });
+      onCreated(deck);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const chosen = kb.lines.find((l) => l.name === line);
+  return (
+    <section className="panel pres-section pres-new">
+      <h2>Nova apresentação</h2>
+      <label className="pres-field">
+        <span>Linha</span>
+        <select value={line} onChange={(e) => setLine(e.target.value)}>
+          {kb.lines.map((l) => (
+            <option key={l.name}>{l.name}</option>
+          ))}
+        </select>
+        {chosen?.services.length ? <small className="muted">{chosen.services.slice(0, 8).join(' · ')}{chosen.services.length > 8 ? '…' : ''}</small> : null}
+      </label>
+      <div className="pres-grid">
+        <label className="pres-field">
+          <span>Cliente</span>
+          <select value={clientBrandId} onChange={(e) => setClientBrandId(e.target.value)}>
+            <option value="">Outro cliente (digitar)</option>
+            {brands.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {!clientBrandId ? (
+          <>
+            <label className="pres-field">
+              <span>Nome do cliente</span>
+              <input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Ex.: Clínica Vida" maxLength={120} />
+            </label>
+            <label className="pres-field">
+              <span>Segmento</span>
+              <input value={clientSegment} onChange={(e) => setClientSegment(e.target.value)} placeholder="Ex.: saúde, indústria, varejo" maxLength={120} />
+            </label>
+          </>
+        ) : null}
+        <label className="pres-field">
+          <span>Lâminas</span>
+          <input type="number" min={5} max={20} value={slides} onChange={(e) => setSlides(Number(e.target.value))} />
+        </label>
+      </div>
+      <label className="pres-field">
+        <span>Objetivo</span>
+        <textarea rows={2} value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="Ex.: mostrar como o marketing digital pode trazer mais pacientes e fechar o projeto" maxLength={600} />
+      </label>
+      <label className="pres-field">
+        <span>Para quem (opcional)</span>
+        <input value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="Ex.: diretoria, sócios, time de marketing" maxLength={300} />
+      </label>
+      <label className="pres-field">
+        <span>Observações (opcional)</span>
+        <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="O que foi conversado com o cliente, dores, prazos, o que não pode faltar" maxLength={2000} />
+      </label>
+      {error ? <p className="kit-warn">{error}</p> : null}
+      <div className="kit-actions">
+        <button className="create-btn" disabled={busy || !objective.trim() || (!clientBrandId && !clientName.trim())} onClick={() => void go()}>
+          {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />} {busy ? 'Montando a apresentação…' : 'Criar com IA'}
+        </button>
+        {busy ? <span className="muted">Leva cerca de 30 segundos.</span> : null}
+      </div>
+    </section>
+  );
+}
+
+/* ---------------- editor ---------------- */
+
+function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDeleted }: { deck: Deck; kb: Knowledge; presenter: Brand; state: State; canEdit: boolean; reload: () => Promise<void>; onDeleted: () => void }) {
+  const [deck, setDeck] = useState(initial);
+  const [saved, setSaved] = useState(JSON.stringify(initial));
+  const [current, setCurrent] = useState(0);
+  const [busy, setBusy] = useState<'' | 'save' | 'ai' | 'img' | 'pdf' | 'del'>('');
+  const [instruction, setInstruction] = useState('');
+  const [imgPrompt, setImgPrompt] = useState('');
+  const [error, setError] = useState('');
+  const dirty = JSON.stringify(deck) !== saved;
+  const s = deck.slides[Math.min(current, deck.slides.length - 1)];
+  const patch = (p: Partial<DeckSlide>) => setDeck((d) => ({ ...d, slides: d.slides.map((x, i) => (i === current ? { ...x, ...p } : x)) }));
+
+  const save = async () => {
+    setBusy('save');
+    setError('');
+    try {
+      const { deck: d } = await api<{ deck: Deck }>({ method: 'PUT', body: JSON.stringify({ deck }) });
+      setDeck(d);
+      setSaved(JSON.stringify(d));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy('');
+    }
+  };
+  const adjust = async () => {
+    setBusy('ai');
+    setError('');
+    try {
+      const { slide } = await api<{ slide: DeckSlide }>({ method: 'POST', body: JSON.stringify({ action: 'slide', deck, index: current, instruction }) });
+      patch(slide);
+      setInstruction('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy('');
+    }
+  };
+  const genImage = async () => {
+    setBusy('img');
+    setError('');
+    try {
+      const r = await fetch('/api/openai/studio', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'image', brandId: presenter.id, prompt: imgPrompt || `${s.title}. ${s.subtitle}` }),
+      });
+      const j = (await r.json()) as { url?: string; error?: string };
+      if (!r.ok || !j.url) throw new Error(j.error || 'Não consegui gerar a imagem.');
+      patch({ image: j.url, ...(s.kind === 'imagem' ? {} : { kind: 'imagem' as SlideKind }) });
+      await reload().catch(() => undefined);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy('');
+    }
+  };
+  const move = (dir: -1 | 1) => {
+    const j = current + dir;
+    if (j < 0 || j >= deck.slides.length) return;
+    setDeck((d) => {
+      const list = [...d.slides];
+      [list[current], list[j]] = [list[j], list[current]];
+      return { ...d, slides: list };
+    });
+    setCurrent(j);
+  };
+  const exportPdf = async () => {
+    setBusy('pdf');
+    await document.fonts.ready;
+    document.body.classList.add('bb-printing');
+    const done = () => {
+      document.body.classList.remove('bb-printing');
+      window.removeEventListener('afterprint', done);
+      setBusy('');
+    };
+    window.addEventListener('afterprint', done);
+    window.print();
+    setTimeout(done, 1500);
+  };
+  const remove = async () => {
+    if (!window.confirm('Excluir esta apresentação? Não dá para desfazer.')) return;
+    setBusy('del');
+    try {
+      await api({ method: 'DELETE', body: JSON.stringify({ id: deck.id }) });
+      onDeleted();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy('');
+    }
+  };
+
+  const libImages = useMemo(
+    () => state.assets.filter((a) => (a.brandId === presenter.id || a.brandId === deck.clientBrandId) && /^image\/(png|jpe?g|webp)/.test(a.mime) && a.category !== 'logo').slice(0, 40),
+    [state.assets, presenter.id, deck.clientBrandId],
+  );
+
+  return (
+    <div className="pres-editor">
+      <div className="pres-toolbar">
+        <input className="pres-title" value={deck.title} disabled={!canEdit} onChange={(e) => setDeck({ ...deck, title: e.target.value })} aria-label="Título da apresentação" />
+        <span className="muted">
+          {deck.clientName} · {deck.line}
+        </span>
+        <div className="kit-actions">
+          {canEdit && (
+            <button className="outline-btn" disabled={!dirty || busy === 'save'} onClick={() => void save()}>
+              {busy === 'save' ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />} {dirty ? 'Salvar' : 'Salvo'}
+            </button>
+          )}
+          <button className="create-btn" disabled={!!busy} onClick={() => void exportPdf()}>
+            {busy === 'pdf' ? <LoaderCircle size={16} className="animate-spin" /> : <Download size={16} />} Exportar PDF
+          </button>
+          {canEdit && (
+            <button className="text-btn" aria-label="Excluir apresentação" disabled={!!busy} onClick={() => void remove()}>
+              <Trash2 size={16} />
+            </button>
+          )}
+        </div>
+      </div>
+      {error ? (
+        <div className="notice error" role="alert">
+          <span>{error}</span>
+        </div>
+      ) : null}
+      <div className="pres-work">
+        <div className="pres-stage">
+          <Slides deck={deck} kb={kb} presenter={presenter} state={state} current={current} onPick={setCurrent} />
+        </div>
+        {s ? (
+          <aside className="panel pres-side">
+            <h2>
+              Lâmina {current + 1} de {deck.slides.length}
+            </h2>
+            {canEdit && (
+              <>
+                <div className="pres-row">
+                  <button className="text-btn" aria-label="Subir" disabled={current === 0} onClick={() => move(-1)}>
+                    <ArrowUp size={15} />
+                  </button>
+                  <button className="text-btn" aria-label="Descer" disabled={current === deck.slides.length - 1} onClick={() => move(1)}>
+                    <ArrowDown size={15} />
+                  </button>
+                  <button className="text-btn" aria-label="Duplicar" onClick={() => setDeck((d) => ({ ...d, slides: [...d.slides.slice(0, current + 1), { ...s }, ...d.slides.slice(current + 1)] }))}>
+                    <Copy size={15} />
+                  </button>
+                  <button className="text-btn" aria-label="Nova lâmina" onClick={() => { setDeck((d) => ({ ...d, slides: [...d.slides.slice(0, current + 1), { kind: 'topicos', title: 'Nova lâmina', subtitle: '', bullets: [], notes: '', image: '' }, ...d.slides.slice(current + 1)] })); setCurrent(current + 1); }}>
+                    <Plus size={15} />
+                  </button>
+                  <button className="text-btn" aria-label="Excluir lâmina" disabled={deck.slides.length <= 1} onClick={() => { setDeck((d) => ({ ...d, slides: d.slides.filter((_, i) => i !== current) })); setCurrent(Math.max(0, current - 1)); }}>
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+                <div className="pres-ai">
+                  <span>Ajustar com IA</span>
+                  <textarea rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} placeholder="Ex.: mais curto; foque em geração de leads; transforme em etapas" maxLength={600} />
+                  <button className="create-btn" disabled={!instruction.trim() || !!busy} onClick={() => void adjust()}>
+                    {busy === 'ai' ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />} Aplicar
+                  </button>
+                </div>
+              </>
+            )}
+            <label className="pres-field">
+              <span>Tipo</span>
+              <select value={s.kind} disabled={!canEdit} onChange={(e) => patch({ kind: e.target.value as SlideKind })}>
+                {SLIDE_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {KIND_LABEL[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="pres-field">
+              <span>Título</span>
+              <textarea rows={2} value={s.title} disabled={!canEdit} onChange={(e) => patch({ title: e.target.value })} maxLength={160} />
+            </label>
+            <label className="pres-field">
+              <span>Subtítulo / texto</span>
+              <textarea rows={3} value={s.subtitle} disabled={!canEdit} onChange={(e) => patch({ subtitle: e.target.value })} maxLength={400} />
+            </label>
+            <label className="pres-field">
+              <span>{s.kind === 'etapas' || s.kind === 'numeros' || s.kind === 'comparacao' ? 'Itens (um por linha, “parte | parte”)' : 'Tópicos (um por linha)'}</span>
+              <textarea rows={5} value={s.bullets.join('\n')} disabled={!canEdit} onChange={(e) => patch({ bullets: e.target.value.split('\n').slice(0, 8) })} />
+            </label>
+            <label className="pres-field">
+              <span>Roteiro de fala</span>
+              <textarea rows={3} value={s.notes} disabled={!canEdit} onChange={(e) => patch({ notes: e.target.value })} maxLength={2000} />
+            </label>
+            <div className="pres-field">
+              <span>Imagem</span>
+              {libImages.length ? (
+                <div className="pres-thumbs">
+                  {libImages.map((a) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={a.id} src={a.url} alt={a.name} title={a.name} loading="lazy" className={s.image === a.url ? 'on' : ''} onClick={() => canEdit && patch({ image: s.image === a.url ? '' : a.url })} />
+                  ))}
+                </div>
+              ) : null}
+              {canEdit && (
+                <>
+                  <input value={imgPrompt} onChange={(e) => setImgPrompt(e.target.value)} placeholder="Descreva a imagem (opcional)" maxLength={600} />
+                  <button className="outline-btn" disabled={!!busy} onClick={() => void genImage()}>
+                    {busy === 'img' ? <LoaderCircle size={16} className="animate-spin" /> : <ImagePlus size={16} />} Gerar imagem com IA
+                  </button>
+                </>
+              )}
+            </div>
+          </aside>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- lâminas ---------------- */
+
+function Slides({ deck, kb, presenter, state, current, onPick }: { deck: Deck; kb: Knowledge; presenter: Brand; state: State; current: number; onPick: (i: number) => void }) {
+  const own = (id: string) => state.assets.filter((a) => a.brandId === id);
+  const presAssets = own(presenter.id);
+  const fonts = useBrandFonts(presenter, presAssets.filter((a) => a.category === 'font'));
+  const pickLogo = useLogoPicker(presAssets.filter((a) => a.category === 'logo' && /^image\//.test(a.mime)));
+  const client = state.brands.find((b) => b.id === deck.clientBrandId);
+  const pickClient = useLogoPicker(client ? own(client.id).filter((a) => a.category === 'logo' && /^image\//.test(a.mime)) : []);
+  const palette = parsePalette(presenter.colors);
+  const primary = palette[0]?.hex || '#4700ff';
+  const darkBg = palette.find((c) => c.role === 'Texto' || c.role === 'Fundo')?.hex;
+  const dark = darkBg && contrast('#ffffff', darkBg) >= 7 ? darkBg : '#0f1540';
+  const onPrimary = contrast('#ffffff', primary) >= 3 ? '#ffffff' : '#0f1540';
+  const accentText = contrast(primary, '#ffffff') >= 3 ? primary : '#0f1540';
+
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.5);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setScale(Math.min(1, el.clientWidth / PW)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const T: CSSProperties = { fontFamily: fonts.title };
+  const B: CSSProperties = { fontFamily: fonts.text };
+  const split = (x: string) => {
+    const [a, ...b] = x.split('|');
+    return [a.trim(), b.join('|').trim()];
+  };
+
+  const Frame = ({ i, bg, ink, children }: { i: number; bg: string; ink: string; children: ReactNode }) => {
+    const logo = pickLogo(bg);
+    return (
+      <div className={'bb-frame pres-frame' + (i === current ? ' is-current' : '')} style={{ width: PW * scale, height: PH * scale }} onClick={() => onPick(i)}>
+        <div className="bb-page pres-page" style={{ background: bg, color: ink, transform: `scale(${scale})`, ...B }}>
+          {children}
+          <div className="bb-foot" style={{ color: ink === '#ffffff' ? 'rgba(255,255,255,.7)' : '#737985' }}>
+            <span className="bb-foot-brand">{i > 0 && logo ? <img src={logo.url} alt="" style={{ height: 30, width: 'auto' }} /> : i > 0 ? kb.company : null}</span>
+            <span>{i > 0 ? `${String(i + 1).padStart(2, '0')} / ${String(deck.slides.length).padStart(2, '0')}` : ''}</span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div ref={box} className="bb-pages">
+      {deck.slides.map((s, i) => {
+        if (s.kind === 'capa') {
+          const logo = pickLogo(primary);
+          const cl = pickClient(primary);
+          return (
+            <Frame key={i} i={i} bg={primary} ink={onPrimary}>
+              <div className="pres-cover">
+                <h1 style={T}>{s.title}</h1>
+                {s.subtitle ? <p>{s.subtitle}</p> : null}
+              </div>
+              <div className="pres-cover-foot">
+                {logo ? <img src={logo.url} alt={kb.company} style={{ height: 70 }} /> : <strong style={T}>{kb.company}</strong>}
+                <span className="pres-for">
+                  {cl ? <img src={cl.url} alt={deck.clientName} style={{ height: 60 }} /> : deck.clientName ? <>Para {deck.clientName}</> : null}
+                </span>
+              </div>
+            </Frame>
+          );
+        }
+        if (s.kind === 'secao')
+          return (
+            <Frame key={i} i={i} bg={dark} ink="#ffffff">
+              <div className="pres-section-slide">
+                <span style={{ color: primary === dark ? '#ffffff' : primary }}>{String(deck.slides.slice(0, i + 1).filter((x) => x.kind === 'secao').length).padStart(2, '0')}</span>
+                <h2 style={T}>{s.title}</h2>
+                {s.subtitle ? <p>{s.subtitle}</p> : null}
+              </div>
+            </Frame>
+          );
+        if (s.kind === 'cta' || s.kind === 'citacao')
+          return (
+            <Frame key={i} i={i} bg={s.kind === 'cta' ? primary : '#f4f3ef'} ink={s.kind === 'cta' ? onPrimary : '#14171f'}>
+              <div className={s.kind === 'cta' ? 'pres-cta' : 'pres-quote'}>
+                {s.kind === 'citacao' ? <span className="pres-quote-mark" style={{ color: accentText }}>“</span> : null}
+                <h2 style={T}>{s.title}</h2>
+                {s.subtitle ? <p>{s.subtitle}</p> : null}
+                {s.bullets.length ? (
+                  <ul>
+                    {s.bullets.filter(Boolean).map((b) => (
+                      <li key={b}>{b}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {s.kind === 'cta' && (kb.contact || kb.website) ? <p className="pres-contact">{[kb.contact, kb.website].filter(Boolean).join(' · ')}</p> : null}
+              </div>
+            </Frame>
+          );
+        if (s.kind === 'imagem')
+          return (
+            <Frame key={i} i={i} bg="#ffffff" ink="#14171f">
+              <div className="pres-image">
+                <div>
+                  <h2 style={T}>{s.title}</h2>
+                  {s.subtitle ? <p className="pres-lead">{s.subtitle}</p> : null}
+                </div>
+                <div className="pres-image-box">{s.image ? <img src={s.image} alt="" /> : <span>Escolha ou gere a imagem</span>}</div>
+              </div>
+            </Frame>
+          );
+        const items = s.bullets.filter(Boolean);
+        return (
+          <Frame key={i} i={i} bg="#ffffff" ink="#14171f">
+            <div className="bb-accent" style={{ background: primary }} />
+            <div className="pres-head">
+              <h2 style={T}>{s.title}</h2>
+              {s.subtitle && s.kind !== 'texto' ? <p className="pres-sub">{s.subtitle}</p> : null}
+            </div>
+            {s.kind === 'texto' ? <p className="pres-lead pres-text">{s.subtitle}</p> : null}
+            {s.kind === 'topicos' ? (
+              <ol className="pres-topics">
+                {items.map((b, k) => (
+                  <li key={k}>
+                    <span style={{ color: accentText, ...T }}>{String(k + 1).padStart(2, '0')}</span>
+                    {b}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            {s.kind === 'numeros' ? (
+              <div className="pres-numbers">
+                {items.slice(0, 4).map((b, k) => {
+                  const [n, t] = split(b);
+                  return (
+                    <div key={k}>
+                      <strong style={{ color: accentText, ...T }}>{n}</strong>
+                      <span>{t}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+            {s.kind === 'etapas' ? (
+              <ol className="pres-steps" style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.min(6, items.length))}, 1fr)` }}>
+                {items.slice(0, 6).map((b, k) => {
+                  const [n, t] = split(b);
+                  return (
+                    <li key={k}>
+                      <span className="pres-dot" style={{ background: primary, color: onPrimary, ...T }}>
+                        {k + 1}
+                      </span>
+                      <strong style={T}>{n}</strong>
+                      {t ? <p>{t}</p> : null}
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : null}
+            {s.kind === 'comparacao' ? (
+              <div className="pres-compare">
+                <div>
+                  {items.map((b, k) => (
+                    <p key={k}>{split(b)[0]}</p>
+                  ))}
+                </div>
+                <div style={{ background: primary, color: onPrimary }}>
+                  {items.map((b, k) => (
+                    <p key={k}>{split(b)[1] || '—'}</p>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </Frame>
+        );
+      })}
+    </div>
+  );
+}

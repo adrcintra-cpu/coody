@@ -13,8 +13,8 @@ import { can } from '@/lib/permissions';
  * da marca) e os textos do manual. A prévia na tela é o mesmo HTML que vira PDF (Imprimir →
  * Salvar como PDF), em páginas 16:9. Os logotipos aparecem sempre com os arquivos originais.
  */
-const PW = 1536;
-const PH = 864;
+export const PW = 1536;
+export const PH = 864;
 
 export function Brandbook({ state, act, reload }: { state: State; act: Action; reload: () => Promise<void> }) {
   const brands = state.brands;
@@ -211,7 +211,7 @@ export function Brandbook({ state, act, reload }: { state: State; act: Action; r
 
 /* ---------------- páginas ---------------- */
 
-type Fonts = { title: string; text: string; list: (FontMeta & { id: string; face: string })[]; source: 'arquivos' | 'google' | 'nenhuma'; web: string[] };
+export type Fonts = { title: string; text: string; list: (FontMeta & { id: string; face: string })[]; source: 'arquivos' | 'google' | 'nenhuma'; web: string[] };
 
 /** Nomes de família citados no texto livre do cadastro (sem pesos, papéis e observações). */
 export function fontCandidates(text: string): string[] {
@@ -227,7 +227,7 @@ export function fontCandidates(text: string): string[] {
   return out.slice(0, 4);
 }
 
-function useBrandFonts(brand: Brand, fonts: Asset[]): Fonts {
+export function useBrandFonts(brand: Brand, fonts: Asset[]): Fonts {
   const [ready, setReady] = useState(0);
   const list = useMemo(() => fonts.map((a) => ({ ...fontMeta(a), id: a.id, face: 'bb-' + a.id, url: a.url })), [fonts]);
   useEffect(() => {
@@ -562,4 +562,32 @@ function Pages({ brand, book, assets }: { brand: Brand; book: Book; assets: Asse
       </Page>
     </div>
   );
+}
+
+/** Escolhe, entre os arquivos de logo da marca, o que contrasta com o fundo (pela luminância real). */
+export function useLogoPicker(logos: Asset[]) {
+  const [lumas, setLumas] = useState<Record<string, number>>({});
+  const key = logos.map((l) => l.id).join();
+  useEffect(() => {
+    let alive = true;
+    for (const l of logos) {
+      if (lumas[l.id] !== undefined) continue;
+      const img = new Image();
+      img.onload = () => alive && setLumas((m) => ({ ...m, [l.id]: imageLuma(img) }));
+      img.src = l.url;
+    }
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return (bg: string) => {
+    const dark = contrast('#ffffff', bg) >= 3;
+    const named = logos.find((l) => logoVariant(l) === (dark ? 'Negativa' : 'Principal'));
+    if (named && (lumas[named.id] === undefined || (dark ? lumas[named.id] > 140 : lumas[named.id] < 170))) return named;
+    const known = logos.filter((l) => lumas[l.id] !== undefined);
+    if (!known.length) return named || (dark ? undefined : logos[0]);
+    const best = [...known].sort((a, b) => (dark ? lumas[b.id] - lumas[a.id] : lumas[a.id] - lumas[b.id]))[0];
+    return dark ? (lumas[best.id] > 140 ? best : undefined) : lumas[best.id] < 170 ? best : undefined;
+  };
 }

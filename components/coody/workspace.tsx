@@ -29,6 +29,7 @@ import {
   ArrowUpRight,
   Clapperboard,
   BookOpen,
+  Presentation,
 } from 'lucide-react';
 import Image from 'next/image';
 import { Input } from '@/components/ui/input';
@@ -53,13 +54,15 @@ import { ContentForm } from './forms';
 import { Create } from './create';
 import { VideoMotion } from './video-motion';
 import { Brandbook } from './brandbook';
+import { Presentations } from './presentations';
 import { today } from '@/lib/types';
 import { activeState } from '@/lib/brand-lifecycle';
 import type { View, State, Content, Action } from '@/lib/types';
-type NavName = 'Criar' | 'Video & Motion' | 'Brandbook' | 'Dashboard' | 'Pautas' | 'Calendário' | 'Conteúdos' | 'Marcas' | 'Produção' | 'Biblioteca' | 'Integrações' | 'Configurações';
+type NavName = 'Criar' | 'Video & Motion' | 'Apresentações' | 'Brandbook' | 'Dashboard' | 'Pautas' | 'Calendário' | 'Conteúdos' | 'Marcas' | 'Produção' | 'Biblioteca' | 'Integrações' | 'Configurações';
 const ICON_OF: Record<NavName, typeof LayoutDashboard> = {
   Criar: Wand2,
   'Video & Motion': Clapperboard,
+  Apresentações: Presentation,
   Brandbook: BookOpen,
   Dashboard: LayoutDashboard,
   Pautas: Inbox,
@@ -75,7 +78,7 @@ const ICON_OF: Record<NavName, typeof LayoutDashboard> = {
 // OxyStudio simplificado (24/11/2026): criar, ver no calendário (OxyCalendar) e cuidar das marcas.
 // As outras telas continuam no endereço (#Produção, #Biblioteca…) para links antigos e notificações.
 const GROUPS: { label: string; items: NavName[] }[] = [
-  { label: 'Estúdio', items: ['Criar', 'Video & Motion', 'Brandbook', 'Calendário', 'Marcas'] },
+  { label: 'Estúdio', items: ['Criar', 'Video & Motion', 'Apresentações', 'Brandbook', 'Calendário', 'Marcas'] },
 ];
 export default function Workspace() {
   const [view, setView] = useState<View>('Criar');
@@ -508,6 +511,8 @@ export default function Workspace() {
             <VideoMotion state={visible} act={act} reload={reload} />
           ) : view === 'Brandbook' ? (
             <Brandbook state={visible} act={act} reload={reload} />
+          ) : view === 'Apresentações' ? (
+            <Presentations state={visible} reload={reload} />
           ) : view === 'Dashboard' ? (
             <Dashboard
               state={visible}

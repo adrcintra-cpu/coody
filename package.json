@@ -12,7 +12,7 @@
     "lint": "oxlint app components/coody lib db tests",
     "format": "oxfmt",
     "db:generate": "drizzle-kit generate",
-    "test": "node --experimental-strip-types --test tests/domain.test.mjs tests/brand-memory.test.mjs tests/upload-structure.test.mjs tests/identity.test.mjs tests/trello.test.mjs tests/openai.test.mjs tests/magnific.test.mjs tests/vercel.test.mjs tests/ai-planning.test.mjs tests/brand-kit.test.mjs tests/brandbook.test.mjs",
+    "test": "node --experimental-strip-types --test tests/domain.test.mjs tests/brand-memory.test.mjs tests/upload-structure.test.mjs tests/identity.test.mjs tests/trello.test.mjs tests/openai.test.mjs tests/magnific.test.mjs tests/vercel.test.mjs tests/ai-planning.test.mjs tests/brand-kit.test.mjs tests/brandbook.test.mjs tests/presentations.test.mjs",
     "build:vercel": "vite build --config vite.vercel.config.ts",
     "db:vercel": "node --experimental-strip-types scripts/migrate-vercel.mjs"
   },

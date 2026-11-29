@@ -178,6 +178,7 @@ export type View =
   | 'Criar'
   | 'Video & Motion'
   | 'Brandbook'
+  | 'Apresentações'
   | 'Dashboard'
   | 'Pautas'
   | 'Planejamento'
