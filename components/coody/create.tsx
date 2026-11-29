@@ -165,9 +165,10 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
   const [refs, setRefs] = useState<string[]>([]);
   useEffect(() => {
     // Ao trocar de marca: já vem com as aprovadas/prioritárias (até 4) marcadas
-    setRefs(references.filter((a) => a.approved || a.priority).slice(0, 4).map((a) => a.id));
+    const best = references.filter((a) => a.approved || a.priority);
+    setRefs((best.length ? best : references).slice(0, 4).map((a) => a.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brandId]);
+  }, [brandId, references.length > 0]);
   const refUpload = useRef<HTMLInputElement>(null);
 
   const [format, setFormat] = useState<'post' | 'carousel'>('post');
@@ -399,30 +400,38 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
     return j.url;
   };
   /** Gera as lâminas indicadas, uma por vez (a 1ª serve de base visual para as outras). */
+  const [artProgress, setArtProgress] = useState('');
   const generateArts = async (which: number[], list: Slide[] = slides, prompt = imagePrompt) => {
     setBusy(which.length > 1 ? 'arts' : 'art');
     setError('');
     let first = list[0]?.image || '';
+    const failed: number[] = [];
     try {
-      for (const i of which) {
-        const url = await makeArt(list[i], i, list.length, i === 0 ? '' : first, prompt);
-        if (i === 0) first = url;
-        setSlides((all) => all.map((x, j) => (j === i ? { ...x, layout: 'ia', image: url } : x)));
+      for (const [k, i] of which.entries()) {
+        if (which.length > 1) setArtProgress(`Criando a lâmina ${i + 1} (${k + 1} de ${which.length})…`);
+        setCurrent(i);
+        try {
+          const url = await makeArt(list[i], i, list.length, i === 0 ? '' : first, prompt);
+          if (i === 0) first = url;
+          setSlides((all) => all.map((x, j) => (j === i ? { ...x, layout: 'ia', image: url } : x)));
+        } catch (e) {
+          failed.push(i + 1);
+          setError((e instanceof Error ? e.message : 'A IA não conseguiu criar a arte.') + (which.length > 1 ? ` (lâmina ${i + 1})` : ''));
+        }
       }
+      if (failed.length && which.length > 1) setError(`Não consegui criar a(s) lâmina(s) ${failed.join(', ')}. Clique em “Criar as lâminas que faltam” para tentar de novo.`);
       await reload().catch(() => undefined);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'A IA não conseguiu criar a arte.');
     } finally {
       setBusy('');
+      setArtProgress('');
     }
   };
   /** Ao escolher um conceito, a IA já produz o objeto e/ou a foto que os modelos escolhidos pedem. */
   const autoArt = async (p: Piece) => {
-    // Arte com IA: já cria a 1ª lâmina (as outras com um clique, para não gastar sem necessidade)
-    if (!slides[0]?.image) {
-      const list = p.slides.map((t, i) => ({ ...(slides[i] || blank(palette[0])), title: t.title, text: t.text, eyebrow: t.eyebrow, layout: 'ia' as Layout }));
-      return generateArts([0], list, p.imagePrompt);
-    }
+    // Arte com IA: cria todas as lâminas que ainda não têm arte (a 1ª serve de base para as outras)
+    const list = p.slides.map((t, i) => ({ ...(slides[i] || blank(palette[0])), title: t.title, text: t.text, eyebrow: t.eyebrow, layout: 'ia' as Layout }));
+    const todo = list.map((x, i) => (x.image ? -1 : i)).filter((i) => i >= 0);
+    if (todo.length) return generateArts(todo, list, p.imagePrompt);
   };
   const generateSubject = async () => {
     const prompt = product ? subjectPrompt.trim() : (subjectPrompt || s.title || title).trim();
@@ -704,6 +713,11 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
           </button>
         ) : null}
       </div>
+      {artProgress ? (
+        <p role="status" className="flex items-center gap-2 text-[13px] font-semibold text-[#4700ff]">
+          <LoaderCircle size={14} className="animate-spin" /> {artProgress} Cada lâmina leva cerca de 1 minuto.
+        </p>
+      ) : null}
       <p className="text-[12px] text-[#737985]">
         A IA cria a arte inteira (imagem, composição e o texto abaixo) no estilo das referências. O logo oficial entra por cima, sem ser redesenhado. Confira o texto da arte antes de aprovar; se sair errado, crie outra versão.
       </p>
