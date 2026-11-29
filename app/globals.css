@@ -3255,3 +3255,20 @@ html.dark .pres-field { color: #c4c8d3; }
 html.dark .pres-lines li { background: rgb(255 255 255 / .04); box-shadow: 0 0 0 1px rgb(255 255 255 / .07); }
 html.dark .pres-ai { background: rgb(110 59 255 / .12); }
 html.dark .pres-title { color: #eceef3 !important; }
+.pres-cover-img, .pres-bgimg { position: absolute; inset: 0; }
+.pres-cover-img img { position: absolute; right: 0; top: 0; width: 62%; height: 100%; object-fit: cover; }
+.pres-cover-img div, .pres-bgimg div { position: absolute; inset: 0; }
+.pres-bgimg img { width: 100%; height: 100%; object-fit: cover; }
+.pres-cover-shape { position: absolute; inset: 0; }
+.pres-cover, .pres-cover-foot, .pres-section-slide { z-index: 1; }
+.pres-cover { right: 640px; }
+.pres-cover h1 { font-size: 80px; }
+.pres-split { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; margin-top: 36px; align-items: start; }
+.pres-split .pres-image-box { height: 480px; }
+.pres-cards { list-style: none; margin: 48px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; }
+.pres-cards.many { grid-template-columns: repeat(3, 1fr); }
+.pres-cards li { display: grid; gap: 18px; align-content: start; padding: 30px; border-radius: 24px; background: #f6f5f2; }
+.pres-cards li p { margin: 0; font-size: 23px; line-height: 1.4; }
+.pres-icon { width: 68px; height: 68px; border-radius: 18px; display: grid; place-items: center; }
+.pres-steps li small { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.pres-numbers div svg { margin-bottom: 4px; }

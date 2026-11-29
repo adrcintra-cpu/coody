@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpenText, Check, Copy, Download, ImagePlus, LoaderCircle, Plus, Presentation, Sparkles, Trash2 } from 'lucide-react';
+import {
+  ArrowDown, ArrowLeft, ArrowUp, Award, BookOpenText, Bot, Brain, Calendar, Camera, Check, CircleCheck, Clock, Cloud, Compass, Copy, Cpu, CreditCard, Database, DollarSign, Download, FileText, Flag, Gauge, Globe, Handshake, Heart, ImagePlus, Layers, LayoutDashboard, Lightbulb, Link, LoaderCircle, Lock, Mail, Map as MapIcon, Megaphone, MessageCircle, Monitor, Palette, PenTool, Phone, Plus, Presentation, Repeat, Rocket, Search, Settings, ShieldCheck, ShoppingCart, Smartphone, Sparkles, Target, Trash2, TrendingUp, UserCheck, Users, Video, Workflow, Zap, type LucideIcon,
+} from 'lucide-react';
 import type { Asset, Brand, State } from '@/lib/types';
 import { contrast, parsePalette } from '@/lib/brand-kit';
 import { SLIDE_KINDS, type Deck, type DeckSlide, type Knowledge, type SlideKind } from '@/lib/presentations';
@@ -12,6 +14,13 @@ import { can } from '@/lib/permissions';
  * a linha de serviço escolhida e o cliente. A identidade visual é a da marca que apresenta (logo,
  * cores e fontes reais). Prévia em páginas 16:9 e exportação em PDF (mesmo HTML).
  */
+const ICONS: Record<string, LucideIcon> = {
+  target: Target, 'trending-up': TrendingUp, rocket: Rocket, zap: Zap, bot: Bot, brain: Brain, cpu: Cpu, workflow: Workflow, settings: Settings, repeat: Repeat, clock: Clock, calendar: Calendar, users: Users, 'user-check': UserCheck, handshake: Handshake, 'message-circle': MessageCircle, mail: Mail, phone: Phone, megaphone: Megaphone, search: Search, globe: Globe, smartphone: Smartphone, monitor: Monitor, 'shopping-cart': ShoppingCart, 'credit-card': CreditCard, 'dollar-sign': DollarSign, 'shield-check': ShieldCheck, lock: Lock, database: Database, cloud: Cloud, layers: Layers, layout: LayoutDashboard, 'pen-tool': PenTool, palette: Palette, camera: Camera, video: Video, sparkles: Sparkles, lightbulb: Lightbulb, compass: Compass, map: MapIcon, flag: Flag, award: Award, 'check-circle': CircleCheck, 'file-text': FileText, link: Link, gauge: Gauge, heart: Heart,
+};
+const Ico = ({ name, size, color }: { name?: string; size: number; color: string }) => {
+  const I = ICONS[name || ''] || Sparkles;
+  return <I size={size} color={color} strokeWidth={1.8} />;
+};
 const KIND_LABEL: Record<SlideKind, string> = {
   capa: 'Capa',
   secao: 'Seção',
@@ -374,6 +383,52 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
   const [instruction, setInstruction] = useState('');
   const [imgPrompt, setImgPrompt] = useState('');
   const [error, setError] = useState('');
+  const [autoMsg, setAutoMsg] = useState('');
+  const fetchImage = async (prompt: string) => {
+    const r = await fetch('/api/openai/studio', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'image', brandId: presenter.id, prompt, orientation: 'landscape' }),
+    });
+    const j = (await r.json()) as { url?: string; error?: string };
+    if (!r.ok || !j.url) throw new Error(j.error || 'Não consegui gerar a imagem.');
+    return j.url;
+  };
+  /** Cria as fotos que a IA sugeriu (capa, seções, imagem e texto), uma por vez, até 5 por apresentação. */
+  const autoImages = async (base: Deck) => {
+    const visual = (x: DeckSlide) => !!x.imagePrompt || ['capa', 'secao', 'imagem'].includes(x.kind);
+    const todo = base.slides.map((x, i) => (visual(x) && !x.image ? i : -1)).filter((i) => i >= 0).slice(0, 5);
+    if (!todo.length) return;
+    let next = base;
+    for (const [k, i] of todo.entries()) {
+      setAutoMsg(`Criando as imagens: ${k + 1} de ${todo.length}… (cerca de 30 s cada)`);
+      try {
+        const x = next.slides[i];
+        const url = await fetchImage(x.imagePrompt || `Fotografia do universo de ${base.clientName || 'o cliente'}${base.clientSegment ? ' (' + base.clientSegment + ')' : ''} ligada a: ${x.title}. ${x.subtitle}`);
+        next = { ...next, slides: next.slides.map((x, j) => (j === i ? { ...x, image: url } : x)) };
+        setDeck(next);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+        break;
+      }
+    }
+    setAutoMsg('');
+    try {
+      const { deck: d } = await api<{ deck: Deck }>({ method: 'PUT', body: JSON.stringify({ deck: next }) });
+      setDeck(d);
+      setSaved(JSON.stringify(d));
+    } catch {
+      /* fica para o Salvar */
+    }
+    await reload().catch(() => undefined);
+  };
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !canEdit) return;
+    started.current = true;
+    if (initial.slides.some((x) => x.imagePrompt && !x.image) && Date.now() - new Date(initial.createdAt).getTime() < 120_000) void autoImages(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const dirty = JSON.stringify(deck) !== saved;
   const s = deck.slides[Math.min(current, deck.slides.length - 1)];
   const patch = (p: Partial<DeckSlide>) => setDeck((d) => ({ ...d, slides: d.slides.map((x, i) => (i === current ? { ...x, ...p } : x)) }));
@@ -408,14 +463,8 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
     setBusy('img');
     setError('');
     try {
-      const r = await fetch('/api/openai/studio', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'image', brandId: presenter.id, prompt: imgPrompt || `${s.title}. ${s.subtitle}` }),
-      });
-      const j = (await r.json()) as { url?: string; error?: string };
-      if (!r.ok || !j.url) throw new Error(j.error || 'Não consegui gerar a imagem.');
-      patch({ image: j.url, ...(s.kind === 'imagem' ? {} : { kind: 'imagem' as SlideKind }) });
+      const url = await fetchImage(imgPrompt || s.imagePrompt || `${s.title}. ${s.subtitle}`);
+      patch({ image: url });
       await reload().catch(() => undefined);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -476,6 +525,11 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
               {busy === 'save' ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />} {dirty ? 'Salvar' : 'Salvo'}
             </button>
           )}
+          {canEdit && (
+            <button className="outline-btn" disabled={!!busy || !!autoMsg} onClick={() => void autoImages(deck)}>
+              <ImagePlus size={16} /> Criar imagens com IA
+            </button>
+          )}
           <button className="create-btn" disabled={!!busy} onClick={() => void exportPdf()}>
             {busy === 'pdf' ? <LoaderCircle size={16} className="animate-spin" /> : <Download size={16} />} Exportar PDF
           </button>
@@ -490,6 +544,11 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
         <div className="notice error" role="alert">
           <span>{error}</span>
         </div>
+      ) : null}
+      {autoMsg ? (
+        <p role="status" className="notice">
+          <LoaderCircle size={14} className="animate-spin" /> {autoMsg}
+        </p>
       ) : null}
       <div className="pres-work">
         <div className="pres-stage">
@@ -512,7 +571,7 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
                   <button className="text-btn" aria-label="Duplicar" onClick={() => setDeck((d) => ({ ...d, slides: [...d.slides.slice(0, current + 1), { ...s }, ...d.slides.slice(current + 1)] }))}>
                     <Copy size={15} />
                   </button>
-                  <button className="text-btn" aria-label="Nova lâmina" onClick={() => { setDeck((d) => ({ ...d, slides: [...d.slides.slice(0, current + 1), { kind: 'topicos', title: 'Nova lâmina', subtitle: '', bullets: [], notes: '', image: '' }, ...d.slides.slice(current + 1)] })); setCurrent(current + 1); }}>
+                  <button className="text-btn" aria-label="Nova lâmina" onClick={() => { setDeck((d) => ({ ...d, slides: [...d.slides.slice(0, current + 1), { kind: 'topicos', title: 'Nova lâmina', subtitle: '', bullets: [], icons: [], notes: '', image: '', imagePrompt: '' }, ...d.slides.slice(current + 1)] })); setCurrent(current + 1); }}>
                     <Plus size={15} />
                   </button>
                   <button className="text-btn" aria-label="Excluir lâmina" disabled={deck.slides.length <= 1} onClick={() => { setDeck((d) => ({ ...d, slides: d.slides.filter((_, i) => i !== current) })); setCurrent(Math.max(0, current - 1)); }}>
@@ -635,7 +694,15 @@ function Slides({ deck, kb, presenter, state, current, onPick }: { deck: Deck; k
           const cl = pickClient(primary);
           return (
             <Frame key={i} i={i} bg={primary} ink={onPrimary}>
-              <div className="pres-cover">
+              {s.image ? (
+                <div className="pres-cover-img">
+                  <img src={s.image} alt="" />
+                  <div style={{ background: `linear-gradient(90deg, ${primary} 0%, ${primary}cc 30%, ${primary}00 70%)` }} />
+                </div>
+              ) : (
+                <div className="pres-cover-shape" style={{ background: `radial-gradient(circle at 70% 40%, ${onPrimary === '#ffffff' ? 'rgba(255,255,255,.14)' : 'rgba(15,21,64,.08)'} 0, transparent 60%)` }} />
+              )}
+              <div className="pres-cover" style={{ right: s.image ? 760 : 260 }}>
                 <h1 style={T}>{s.title}</h1>
                 {s.subtitle ? <p>{s.subtitle}</p> : null}
               </div>
@@ -651,6 +718,12 @@ function Slides({ deck, kb, presenter, state, current, onPick }: { deck: Deck; k
         if (s.kind === 'secao')
           return (
             <Frame key={i} i={i} bg={dark} ink="#ffffff">
+              {s.image ? (
+                <div className="pres-bgimg">
+                  <img src={s.image} alt="" />
+                  <div style={{ background: `linear-gradient(90deg, ${dark}f2 0%, ${dark}b3 45%, ${dark}40 100%)` }} />
+                </div>
+              ) : null}
               <div className="pres-section-slide">
                 <span style={{ color: primary === dark ? '#ffffff' : primary }}>{String(deck.slides.slice(0, i + 1).filter((x) => x.kind === 'secao').length).padStart(2, '0')}</span>
                 <h2 style={T}>{s.title}</h2>
@@ -696,13 +769,26 @@ function Slides({ deck, kb, presenter, state, current, onPick }: { deck: Deck; k
               <h2 style={T}>{s.title}</h2>
               {s.subtitle && s.kind !== 'texto' ? <p className="pres-sub">{s.subtitle}</p> : null}
             </div>
-            {s.kind === 'texto' ? <p className="pres-lead pres-text">{s.subtitle}</p> : null}
+            {s.kind === 'texto' ? (
+              s.image ? (
+                <div className="pres-split">
+                  <p className="pres-lead">{s.subtitle}</p>
+                  <div className="pres-image-box">
+                    <img src={s.image} alt="" />
+                  </div>
+                </div>
+              ) : (
+                <p className="pres-lead pres-text">{s.subtitle}</p>
+              )
+            ) : null}
             {s.kind === 'topicos' ? (
-              <ol className="pres-topics">
+              <ol className={'pres-cards' + (items.length > 4 ? ' many' : '')}>
                 {items.map((b, k) => (
                   <li key={k}>
-                    <span style={{ color: accentText, ...T }}>{String(k + 1).padStart(2, '0')}</span>
-                    {b}
+                    <span className="pres-icon" style={{ background: `${primary}1a` }}>
+                      <Ico name={s.icons[k]} size={34} color={accentText} />
+                    </span>
+                    <p>{b}</p>
                   </li>
                 ))}
               </ol>
@@ -713,6 +799,7 @@ function Slides({ deck, kb, presenter, state, current, onPick }: { deck: Deck; k
                   const [n, t] = split(b);
                   return (
                     <div key={k}>
+                      {s.icons[k] ? <Ico name={s.icons[k]} size={30} color={accentText} /> : null}
                       <strong style={{ color: accentText, ...T }}>{n}</strong>
                       <span>{t}</span>
                     </div>
@@ -727,8 +814,9 @@ function Slides({ deck, kb, presenter, state, current, onPick }: { deck: Deck; k
                   return (
                     <li key={k}>
                       <span className="pres-dot" style={{ background: primary, color: onPrimary, ...T }}>
-                        {k + 1}
+                        {s.icons[k] ? <Ico name={s.icons[k]} size={28} color={onPrimary} /> : k + 1}
                       </span>
+                      <small style={{ color: accentText }}>Etapa {k + 1}</small>
                       <strong style={T}>{n}</strong>
                       {t ? <p>{t}</p> : null}
                     </li>

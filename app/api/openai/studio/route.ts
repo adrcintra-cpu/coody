@@ -472,14 +472,15 @@ export async function POST(request: Request) {
     if (data.action === 'image') {
       const prompt = str(data.prompt, 1200);
       if (!prompt) throw new Error('Descreva a imagem.');
+      const landscape = data.orientation === 'landscape';
       const result = await openaiRequest(apiKey(), 'images/generations', {
         model: IMAGE_MODEL,
         n: 1,
-        quality: 'high',
+        quality: landscape ? 'medium' : 'high',
         output_format: 'png',
-        size: '1024x1280',
+        size: landscape ? '1536x1024' : '1024x1280',
         prompt:
-          'Imagem de FUNDO para um post de Instagram 4:5 da marca ' +
+          (landscape ? 'Fotografia horizontal para uma lâmina de apresentação 16:9 de ' : 'Imagem de FUNDO para um post de Instagram 4:5 da marca ') +
           brand.name +
           ' (' +
           brand.segment +

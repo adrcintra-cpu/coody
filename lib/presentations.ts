@@ -53,7 +53,10 @@ export type Knowledge = {
 
 export const SLIDE_KINDS = ['capa', 'secao', 'texto', 'topicos', 'numeros', 'etapas', 'comparacao', 'citacao', 'imagem', 'cta'] as const;
 export type SlideKind = (typeof SLIDE_KINDS)[number];
-export type DeckSlide = { kind: SlideKind; title: string; subtitle: string; bullets: string[]; notes: string; image: string };
+/** Ícones que a IA pode escolher para cada tópico (nomes do conjunto Lucide desenhados no editor). */
+export const SLIDE_ICONS = ['target', 'trending-up', 'rocket', 'zap', 'bot', 'brain', 'cpu', 'workflow', 'settings', 'repeat', 'clock', 'calendar', 'users', 'user-check', 'handshake', 'message-circle', 'mail', 'phone', 'megaphone', 'search', 'globe', 'smartphone', 'monitor', 'shopping-cart', 'credit-card', 'dollar-sign', 'shield-check', 'lock', 'database', 'cloud', 'layers', 'layout', 'pen-tool', 'palette', 'camera', 'video', 'sparkles', 'lightbulb', 'compass', 'map', 'flag', 'award', 'check-circle', 'file-text', 'link', 'gauge', 'heart'] as const;
+export type SlideIcon = (typeof SLIDE_ICONS)[number];
+export type DeckSlide = { kind: SlideKind; title: string; subtitle: string; bullets: string[]; icons: string[]; notes: string; image: string; imagePrompt: string };
 export type Deck = {
   id: string;
   title: string;
@@ -117,13 +120,16 @@ export function parseSlide(raw: unknown): DeckSlide {
   const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const kind = (SLIDE_KINDS as readonly string[]).includes(String(s.kind)) ? (s.kind as SlideKind) : 'topicos';
   const image = clip(s.image, 200);
+  const icons = Array.isArray(s.icons) ? (s.icons as unknown[]).slice(0, 8).map((x) => ((SLIDE_ICONS as readonly string[]).includes(String(x)) ? String(x) : 'sparkles')) : [];
   return {
     kind,
     title: clip(s.title, 160),
     subtitle: clip(s.subtitle, 400),
     bullets: list(s.bullets, 8, 300),
+    icons,
     notes: clip(s.notes, 2000),
     image: /^\/api\/assets\/[0-9a-f-]{36}$/.test(image) ? image : '',
+    imagePrompt: clip(s.imagePrompt, 600),
   };
 }
 
