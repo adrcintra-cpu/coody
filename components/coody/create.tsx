@@ -20,7 +20,7 @@ import { today } from '@/lib/types';
 import { HUB_URL } from '@/lib/oxyhub';
 import { PautaPicker, pautaBriefing, type Pauta } from './pauta-picker';
 import { LayoutThumb } from './layout-thumb';
-import { H, LAYOUTS, W, blankSlide, drawSlide, imageLuma, isLayout, type ArtSlide, type Layout } from './art-layouts';
+import { H, LAYOUTS, W, blankSlide, drawSlide, imageLuma, type ArtSlide, type Layout } from './art-layouts';
 
 /**
  * Criar: o jeito simples de fazer post e carrossel.
@@ -42,7 +42,7 @@ function brandColors(b?: Brand) {
   const list = parsePalette(b?.colors || '').map((c) => c.hex);
   return list.length ? [...list, '#ffffff', '#0f1540'].slice(0, 8) : ['#4700ff', '#0f1540', '#2563eb', '#7c3aed', '#22d3ee', '#ffffff'];
 }
-const blank = (bg: string, layout: Layout = 'manchete'): Slide => blankSlide(bg, layout);
+const blank = (bg: string, layout: Layout = 'ia'): Slide => blankSlide(bg, layout);
 
 /* ---------------- imagens (cache) ---------------- */
 
@@ -152,6 +152,23 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
     () => state.assets.filter((a) => a.brandId === brandId && /^image\/(png|jpe?g|webp)/.test(a.mime) && a.category !== 'logo' && !/^Criar · objeto/.test(a.name)).slice(0, 36),
     [state.assets, brandId],
   );
+  // Referências de estilo para a arte com IA: artes aprovadas e referências visuais da marca
+  // (aprovadas e prioritárias primeiro). As artes geradas aqui no Criar ficam de fora.
+  const references = useMemo(
+    () =>
+      state.assets
+        .filter((a) => a.brandId === brandId && /^image\/(png|jpe?g|webp)/.test(a.mime) && ['approved_art', 'visual_reference'].includes(a.category) && !/^Criar ·/.test(a.name))
+        .sort((a, b) => b.approved - a.approved || b.priority - a.priority)
+        .slice(0, 40),
+    [state.assets, brandId],
+  );
+  const [refs, setRefs] = useState<string[]>([]);
+  useEffect(() => {
+    // Ao trocar de marca: já vem com as aprovadas/prioritárias (até 4) marcadas
+    setRefs(references.filter((a) => a.approved || a.priority).slice(0, 4).map((a) => a.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brandId]);
+  const refUpload = useRef<HTMLInputElement>(null);
 
   const [format, setFormat] = useState<'post' | 'carousel'>('post');
   const [count, setCount] = useState(5);
@@ -172,7 +189,7 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
   const [chat, setChat] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
-  const [busy, setBusy] = useState<'' | 'image' | 'subject' | 'save' | 'download' | 'upload'>('');
+  const [busy, setBusy] = useState<'' | 'image' | 'subject' | 'save' | 'download' | 'upload' | 'art' | 'arts'>('');
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const chatEnd = useRef<HTMLDivElement>(null);
@@ -266,7 +283,7 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
   const resize = (n: number) =>
     setSlides((all) => {
       const next = all.slice(0, n);
-      while (next.length < n) next.push({ ...blank(all[all.length - 1]?.bg || palette[0], all[all.length - 1]?.layout), image: all[all.length - 1]?.image || '', subject: all[all.length - 1]?.subject || '', dim: all[all.length - 1]?.dim ?? 30 });
+      while (next.length < n) next.push({ ...blank(all[all.length - 1]?.bg || palette[0], all[all.length - 1]?.layout), image: all[all.length - 1]?.layout === 'ia' ? '' : all[all.length - 1]?.image || '', subject: all[all.length - 1]?.subject || '', dim: all[all.length - 1]?.dim ?? 30 });
       return next;
     });
   useEffect(() => {
@@ -282,8 +299,7 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
         title: t.title,
         text: t.text,
         eyebrow: t.eyebrow,
-        layout: isLayout(t.layout) ? t.layout : 'manchete',
-        ...(i > 0 && !all[i] ? { image: all[0]?.image || '' } : {}),
+        layout: 'ia' as Layout,
       })),
     );
     setCaption(p.caption);
@@ -360,31 +376,52 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
     if (!r.ok || !j.url) throw new Error(j.error || 'Não foi possível gerar a imagem.');
     return j.url;
   };
-  /** Ao escolher um conceito, a IA já produz o objeto e/ou a foto que os modelos escolhidos pedem. */
-  const autoArt = async (p: Piece) => {
-    // Só gera o que falta (ajustes do rascunho não refazem imagens que já existem)
-    const needSubject = (p.subjectPrompt || product) && p.slides.some((x, i) => LAYOUTS.find((l) => l.key === x.layout)?.subject && !slides[i]?.subject);
-    const needPhoto = p.imagePrompt && p.slides.some((x, i) => LAYOUTS.find((l) => l.key === x.layout)?.photo === 'sim' && !slides[i]?.image);
-    if (!needSubject && !needPhoto) return;
-    setBusy('image');
+  const assetIdOf = (url: string) => /^\/api\/assets\/([0-9a-f-]{36})$/.exec(url || '')?.[1] || '';
+  /** Arte completa de uma lâmina feita pela IA, com as referências escolhidas (o logo oficial entra por cima). */
+  const makeArt = async (x: Slide, i: number, n: number, firstUrl: string, prompt: string) => {
+    const r = await fetch('/api/openai/studio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'art',
+        brandId,
+        slide: { eyebrow: x.eyebrow, title: x.title, text: x.text },
+        prompt,
+        referenceIds: refs,
+        productAssetId: product?.id,
+        firstSlideAssetId: i > 0 ? assetIdOf(firstUrl) : '',
+        index: i,
+        total: n,
+      }),
+    });
+    const j = (await r.json()) as { url?: string; error?: string };
+    if (!r.ok || !j.url) throw new Error(j.error || 'A IA não conseguiu criar a arte.');
+    return j.url;
+  };
+  /** Gera as lâminas indicadas, uma por vez (a 1ª serve de base visual para as outras). */
+  const generateArts = async (which: number[], list: Slide[] = slides, prompt = imagePrompt) => {
+    setBusy(which.length > 1 ? 'arts' : 'art');
     setError('');
+    let first = list[0]?.image || '';
     try {
-      const [subject, photo] = await Promise.all([
-        needSubject ? makeSubject(product ? '' : p.subjectPrompt) : Promise.resolve(''),
-        needPhoto ? makeScene(p.imagePrompt) : Promise.resolve(''),
-      ]);
-      setSlides((all) =>
-        all.map((x) => ({
-          ...x,
-          ...(subject && LAYOUTS.find((l) => l.key === x.layout)?.subject && !x.subject ? { subject } : {}),
-          ...(photo && LAYOUTS.find((l) => l.key === x.layout)?.photo === 'sim' && !x.image ? { image: photo } : {}),
-        })),
-      );
+      for (const i of which) {
+        const url = await makeArt(list[i], i, list.length, i === 0 ? '' : first, prompt);
+        if (i === 0) first = url;
+        setSlides((all) => all.map((x, j) => (j === i ? { ...x, layout: 'ia', image: url } : x)));
+      }
       await reload().catch(() => undefined);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'A IA não conseguiu produzir as imagens.');
+      setError(e instanceof Error ? e.message : 'A IA não conseguiu criar a arte.');
     } finally {
       setBusy('');
+    }
+  };
+  /** Ao escolher um conceito, a IA já produz o objeto e/ou a foto que os modelos escolhidos pedem. */
+  const autoArt = async (p: Piece) => {
+    // Arte com IA: já cria a 1ª lâmina (as outras com um clique, para não gastar sem necessidade)
+    if (!slides[0]?.image) {
+      const list = p.slides.map((t, i) => ({ ...(slides[i] || blank(palette[0])), title: t.title, text: t.text, eyebrow: t.eyebrow, layout: 'ia' as Layout }));
+      return generateArts([0], list, p.imagePrompt);
     }
   };
   const generateSubject = async () => {
@@ -485,6 +522,8 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
     if (!brand) return setError('Escolha a marca.');
     if (!title.trim()) return setError('Dê um nome para a peça.');
     if (empty) return setError('A peça está vazia: escreva o texto ou peça ao Diretor de Criação.');
+    const noArt = slides.findIndex((x) => x.layout === 'ia' && !x.image);
+    if (noArt >= 0) return setError(total > 1 ? `A lâmina ${noArt + 1} ainda não tem arte. Crie com IA antes de salvar.` : 'Crie a arte com IA antes de salvar.');
     if (!caption.trim()) return setError('Escreva a legenda.');
     if (tagsList.length !== 5) return setError('Use exatamente 5 hashtags.');
     setBusy('save');
@@ -563,6 +602,114 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
     (on ? 'bg-white text-[#262b36] shadow-[0_0_0_.5px_rgb(15_21_64/.08),0_4px_10px_-6px_rgb(15_21_64/.18)]' : 'text-[#4a505c] hover:bg-[rgb(15_21_64/.05)]');
   const field = 'w-full rounded-[12px] border border-[rgb(15_21_64/.08)] bg-white px-3 py-2 text-[14px] text-[#262b36] outline-none focus:border-[#4700ff]';
   const label = 'mb-1 block text-[13px] font-semibold text-[#4a505c]';
+  // Painel da arte com IA: referências de estilo, produto e a ideia da imagem. O texto da lâmina
+  // (sobretítulo, título, texto) vai escrito na arte; o logo oficial entra por cima, aqui no editor.
+  const aiPanel = (
+    <div className="space-y-3">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className={label + ' !mb-0'}>Referências de estilo ({refs.length}/6)</span>
+          <button type="button" className="text-[12.5px] font-semibold text-[#4700ff] hover:underline" onClick={() => refUpload.current?.click()} disabled={!!busy}>
+            {busy === 'upload' ? 'Enviando…' : '+ Enviar referência'}
+          </button>
+          <input
+            ref={refUpload}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              setBusy('upload');
+              setError('');
+              try {
+                const form = new FormData();
+                form.append('brandId', brandId);
+                form.append('file', f);
+                form.append('category', 'visual_reference');
+                form.append('name', ('Referência · ' + f.name).slice(0, 200));
+                const r = await fetch('/api/assets', { method: 'POST', body: form });
+                const j = (await r.json()) as { id?: string; error?: string };
+                if (!r.ok || !j.id) throw new Error(j.error || 'Falha no envio da referência.');
+                setRefs((x) => [j.id!, ...x].slice(0, 6));
+                await reload().catch(() => undefined);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Falha no envio da referência.');
+              } finally {
+                setBusy('');
+              }
+            }}
+          />
+        </div>
+        {references.length ? (
+          <div className="grid grid-cols-4 gap-1.5" aria-label="Referências da marca">
+            {references.map((a) => {
+              const on = refs.includes(a.id);
+              return (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={a.id}
+                  src={a.url}
+                  alt={a.name}
+                  title={(on ? 'Referência escolhida: ' : 'Usar como referência: ') + a.name}
+                  loading="lazy"
+                  decoding="async"
+                  onClick={() => setRefs((x) => (on ? x.filter((id) => id !== a.id) : x.length >= 6 ? x : [...x, a.id]))}
+                  className={'aspect-[4/5] w-full cursor-pointer rounded-[10px] object-cover ' + (on ? 'ring-2 ring-[#4700ff] ring-offset-1' : 'opacity-60 hover:opacity-100')}
+                />
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-[12.5px] text-[#737985]">Nenhuma referência na biblioteca desta marca. Envie artes que a marca gosta (posts anteriores, campanhas, moodboard): a IA segue o estilo delas, sem copiar.</p>
+        )}
+      </div>
+      {products.length ? (
+        <div className="space-y-1.5">
+          <span className={label}>Produto na arte (opcional)</span>
+          <div className="flex gap-1.5 overflow-x-auto pb-1" aria-label="Produtos da biblioteca">
+            {products.map((a) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={a.id}
+                src={a.url}
+                alt={a.name}
+                loading="lazy"
+                decoding="async"
+                title={product?.id === a.id ? 'Produto escolhido (clique para tirar)' : 'Usar este produto'}
+                onClick={() => setProduct((p) => (p?.id === a.id ? null : { id: a.id, url: a.url, name: a.name }))}
+                className={'size-14 shrink-0 cursor-pointer rounded-[10px] bg-white object-contain p-1 ' + (product?.id === a.id ? 'ring-2 ring-[#4700ff] ring-offset-1' : 'opacity-70 hover:opacity-100')}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <label className="block">
+        <span className={label}>Ideia da imagem (opcional)</span>
+        <textarea rows={2} value={imagePrompt} onChange={(e) => setImagePrompt(e.target.value)} placeholder="Ex.: engrenagens de vidro em movimento, luz azul, clima de tecnologia premium" className={field + ' resize-none'} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="create-btn" disabled={!!busy || (!s.title.trim() && !imagePrompt.trim())} onClick={() => void generateArts([current])}>
+          {busy === 'art' ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />} {busy === 'art' ? 'Criando a arte…' : s.image ? 'Criar outra versão' : 'Criar arte com IA'}
+        </button>
+        {total > 1 ? (
+          <button
+            type="button"
+            className="outline-btn"
+            disabled={!!busy}
+            onClick={() => void generateArts(slides.map((_, i) => i).filter((i) => !slides[i].image || i === current).filter((i) => !!(slides[i].title.trim() || imagePrompt.trim())))}
+          >
+            {busy === 'arts' ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />} {busy === 'arts' ? 'Criando as lâminas…' : 'Criar as lâminas que faltam'}
+          </button>
+        ) : null}
+      </div>
+      <p className="text-[12px] text-[#737985]">
+        A IA cria a arte inteira (imagem, composição e o texto abaixo) no estilo das referências. O logo oficial entra por cima, sem ser redesenhado. Confira o texto da arte antes de aprovar; se sair errado, crie outra versão.
+      </p>
+    </div>
+  );
+
 
   return (
     <div className="create-page">
@@ -742,10 +889,12 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
         {/* Ajustes */}
         <section className="glass space-y-4 rounded-[22px] p-4">
           <h2 className="text-[15px] font-bold">{total > 1 ? `Lâmina ${current + 1} de ${total}` : 'Arte'}</h2>
+          {s.layout === 'ia' ? aiPanel : (
+          <>
           <div>
             <span className={label}>Modelo</span>
             <div className="grid max-w-[640px] grid-cols-[repeat(auto-fill,minmax(68px,1fr))] gap-2">
-              {LAYOUTS.map((l) => {
+              {LAYOUTS.filter((l) => l.key !== 'ia').map((l) => {
                 const on = s.layout === l.key;
                 return (
                   <button key={l.key} type="button" title={l.hint} aria-pressed={on} onClick={() => patch({ layout: l.key })} className="group flex flex-col items-center gap-1">
@@ -816,6 +965,8 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
               <p className="text-[12px] text-[#737985]">A IA cria só o objeto, com fundo transparente; o layout, a tipografia e as cores da marca são montados aqui, com o texto sempre certo.</p>
             </div>
           </div>
+          </>
+          )}
           <label className="block">
             <span className={label}>Sobretítulo</span>
             <input value={s.eyebrow} onChange={(e) => patch({ eyebrow: e.target.value })} className={field} maxLength={40} placeholder="Ex.: Black Friday · Dica 01 · Novidade" />
@@ -823,12 +974,14 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
           <label className="block">
             <span className={label}>Título</span>
             <textarea rows={2} value={s.title} onChange={(e) => patch({ title: e.target.value })} className={field + ' resize-none'} maxLength={140} />
-            <span className="mt-1 block text-[12px] text-[#737985]">Coloque *asteriscos* numa palavra para destacá-la na cor da marca.</span>
+            <span className="mt-1 block text-[12px] text-[#737985]">{s.layout === 'ia' ? 'Escrito na arte exatamente assim. Mudou o texto? Crie a arte de novo.' : 'Coloque *asteriscos* numa palavra para destacá-la na cor da marca.'}</span>
           </label>
           <label className="block">
             <span className={label}>{s.layout === 'lista' ? 'Itens (um por linha)' : s.layout === 'citacao' ? 'Assinatura' : 'Texto'}</span>
             <textarea rows={3} value={s.text} onChange={(e) => patch({ text: e.target.value })} className={field + ' resize-none'} maxLength={400} />
           </label>
+          {s.layout !== 'ia' ? (
+          <>
           <div>
             <span className={label}>Posição do texto</span>
             <div className="flex rounded-full bg-[rgb(15_21_64/.05)] p-1">
@@ -887,6 +1040,8 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
             ) : null}
           </div>
           ) : null}
+          </>
+          ) : null}
           <div className="space-y-2">
             <span className={label}>Logo</span>
             {logoAssets.length ? (
@@ -930,6 +1085,7 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
             ) : null}
             <p className="text-[12px] text-[#737985]">No automático, a arte usa a versão clara (negativa/branca) em fundo escuro e a escura em fundo claro.</p>
           </div>
+          {s.layout !== 'ia' ? (
           <div>
             <span className={label}>Cor do texto</span>
             <div className="flex rounded-full bg-[rgb(15_21_64/.05)] p-1">
@@ -940,6 +1096,7 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
               ))}
             </div>
           </div>
+          ) : null}
 
           <hr className="border-[rgb(15_21_64/.06)]" />
           <label className="block">

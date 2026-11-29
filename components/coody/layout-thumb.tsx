@@ -16,6 +16,7 @@ export function LayoutThumb({ layout, on }: { layout: Layout; on: boolean }) {
     </g>
   );
   const shapes: Record<Layout, ReactElement> = {
+    ia: <rect x={6} y={6} width={36} height={48} rx={4} fill={c} opacity={0.35} />,
     recorte: (
       <>
         {t(12, 7, 24)}

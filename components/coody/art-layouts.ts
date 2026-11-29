@@ -7,7 +7,7 @@
  * fotos reais da biblioteca, detalhes discretos (fios, numeração, assinatura) e um grão leve.
  */
 
-export type Layout = 'recorte' | 'vidro' | 'gigante' | 'poster' | 'manchete' | 'editorial' | 'moldura' | 'numero' | 'citacao' | 'lista' | 'faixa' | 'foto';
+export type Layout = 'ia' | 'recorte' | 'vidro' | 'gigante' | 'poster' | 'manchete' | 'editorial' | 'moldura' | 'numero' | 'citacao' | 'lista' | 'faixa' | 'foto';
 export type Align = 'top' | 'center' | 'bottom';
 export type TextTone = 'auto' | 'light' | 'dark';
 
@@ -30,6 +30,7 @@ export type ArtSlide = {
 };
 
 export const LAYOUTS: { key: Layout; label: string; hint: string; photo: 'sim' | 'opcional' | 'não'; subject?: boolean }[] = [
+  { key: 'ia', label: 'Arte com IA', hint: 'Arte inteira criada pela IA a partir das referências da marca; o logo oficial entra por cima', photo: 'não' },
   { key: 'recorte', label: 'Recorte', hint: 'Objeto 3D saindo de uma forma, título em cima (o objeto “escapa” da moldura)', photo: 'opcional', subject: true },
   { key: 'vidro', label: 'Vidro', hint: 'Cartão de vidro com selo, título e tópicos; o objeto passa por cima do cartão', photo: 'não', subject: true },
   { key: 'gigante', label: 'Gigante', hint: 'Número ou palavra enorme com o objeto na frente (ex.: 3 dias, 50%)', photo: 'não', subject: true },
@@ -382,6 +383,44 @@ export function drawSlide(ctx: CanvasRenderingContext2D, s: ArtSlide, env: ArtEn
   const toneFor = (bg: string) => (s.tone === 'light' ? '#ffffff' : s.tone === 'dark' ? '#0f1540' : isLight(bg) ? '#0f1540' : '#ffffff');
   const img = env.image;
   const layout = s.layout;
+
+  if (layout === 'ia') {
+    // Arte completa criada pela IA (composição, imagem e texto) a partir das referências da marca.
+    // Aqui só entra o logotipo OFICIAL por cima, no canto inferior esquerdo, na versão que contrasta.
+    if (img) cover(ctx, img, 0, 0, W, H, 0.5);
+    else {
+      ctx.fillStyle = s.bg || '#0f1540';
+      ctx.fillRect(0, 0, W, H);
+      if (env.preview) {
+        ctx.font = `600 34px ${f}`;
+        ctx.fillStyle = isLight(s.bg || '#0f1540') ? 'rgba(15,21,64,.55)' : 'rgba(255,255,255,.6)';
+        ctx.textAlign = 'center';
+        ctx.fillText('Gere a arte com IA', W / 2, H / 2);
+        ctx.textAlign = 'left';
+      }
+    }
+    if (env.logos.length) {
+      let regionLight = !img && isLight(s.bg || '#0f1540');
+      if (img) {
+        try {
+          const d = ctx.getImageData(M, H - M - 90, 360, 90).data;
+          let sum = 0;
+          for (let i = 0; i < d.length; i += 16) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+          regionLight = sum / (d.length / 16) > 150;
+        } catch {
+          /* canvas sem leitura: mantém o padrão */
+        }
+      }
+      const logo = pickLogo(env, regionLight ? '#0f1540' : '#ffffff');
+      if (logo) {
+        const size = env.logoSize || 64;
+        const r = Math.min((size * 4.2) / logo.width, size / logo.height);
+        ctx.drawImage(logo, M, H - M - logo.height * r, logo.width * r, logo.height * r);
+      }
+    }
+    ctx.restore();
+    return;
+  }
 
   if (layout === 'recorte') {
     // Fundo claro, título no alto, forma (marcador) na cor da marca e o objeto escapando dela
@@ -760,7 +799,7 @@ export function drawSlide(ctx: CanvasRenderingContext2D, s: ArtSlide, env: ArtEn
 }
 
 /** Lâmina em branco no modelo indicado. */
-export const blankSlide = (bg: string, layout: Layout = 'manchete'): ArtSlide => ({ layout, eyebrow: '', title: '', text: '', bg, image: '', subject: '', logo: '', logoSize: 72, dim: 30, align: 'bottom', tone: 'auto' });
+export const blankSlide = (bg: string, layout: Layout = 'ia'): ArtSlide => ({ layout, eyebrow: '', title: '', text: '', bg, image: '', subject: '', logo: '', logoSize: 72, dim: 30, align: 'bottom', tone: 'auto' });
 
 /** Luminância média dos pixels visíveis de uma imagem (para saber se o logo é claro ou escuro). */
 export function imageLuma(img: HTMLImageElement) {
