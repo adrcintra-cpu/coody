@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import type { Asset, Brand, State } from '@/lib/types';
 import { contrast, parsePalette } from '@/lib/brand-kit';
-import { SLIDE_KINDS, type Deck, type DeckSlide, type Knowledge, type SlideKind } from '@/lib/presentations';
+import { SLIDE_KINDS, type Deck, type DeckLook, type DeckSlide, type Knowledge, type SlideKind } from '@/lib/presentations';
 import { PH, PW, useBrandFonts, useLogoPicker } from './brandbook';
 import { can } from '@/lib/permissions';
 
@@ -318,6 +318,7 @@ function NewDeck({ kb, brands, onCreated }: { kb: Knowledge; brands: Brand[]; on
   const [objective, setObjective] = useState('');
   const [audience, setAudience] = useState('');
   const [slides, setSlides] = useState(10);
+  const [look, setLook] = useState<DeckLook>('editorial');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -325,7 +326,7 @@ function NewDeck({ kb, brands, onCreated }: { kb: Knowledge; brands: Brand[]; on
     setBusy(true);
     setError('');
     try {
-      const { deck } = await api<{ deck: Deck }>({ method: 'POST', body: JSON.stringify({ action: 'generate', line, clientBrandId, clientName, clientSegment, objective, audience, slides, notes }) });
+      const { deck } = await api<{ deck: Deck }>({ method: 'POST', body: JSON.stringify({ action: 'generate', look, line, clientBrandId, clientName, clientSegment, objective, audience, slides, notes }) });
       onCreated(deck);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -346,6 +347,7 @@ function NewDeck({ kb, brands, onCreated }: { kb: Knowledge; brands: Brand[]; on
         </select>
         {chosen?.services.length ? <small className="muted">{chosen.services.slice(0, 8).join(' · ')}{chosen.services.length > 8 ? '…' : ''}</small> : null}
       </label>
+      <LookPicker value={look} onChange={setLook} />
       <div className="pres-grid">
         <label className="pres-field">
           <span>Cliente</span>
@@ -544,6 +546,7 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
         <span className="muted">
           {deck.clientName} · {deck.line}
         </span>
+        <LookPicker value={deck.look} disabled={!canEdit} onChange={(look) => setDeck({ ...deck, look })} />
         <div className="kit-actions">
           {canEdit && (
             <button className="outline-btn" disabled={!dirty || busy === 'save'} onClick={() => void save()}>
@@ -577,7 +580,7 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
       ) : null}
       <div className="pres-work">
         <div className="pres-stage">
-          <Slides deck={deck} kb={kb} presenter={presenter} state={state} current={current} onPick={setCurrent} />
+          {deck.look === 'editorial' ? <EditorialSlides deck={deck} kb={kb} presenter={presenter} state={state} current={current} onPick={setCurrent} /> : <Slides deck={deck} kb={kb} presenter={presenter} state={state} current={current} onPick={setCurrent} />}
         </div>
         {s ? (
           <aside className="panel pres-side">
@@ -863,6 +866,227 @@ function Slides({ deck, kb, presenter, state, current, onPick }: { deck: Deck; k
                 </div>
               </div>
             ) : null}
+          </Frame>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------- Linha visual "Editorial": barra escura, painéis arredondados, imagens grandes e títulos em Saira Thin caixa alta ---------- */
+
+const LOOKS: { id: DeckLook; label: string; hint: string }[] = [
+  { id: 'classico', label: 'Clássica', hint: 'Fundo branco, ícones e cores da marca' },
+  { id: 'editorial', label: 'Editorial', hint: 'Painéis arredondados, fotos grandes, títulos finos em caixa alta' },
+];
+
+function LookPicker({ value, onChange, disabled }: { value: DeckLook; onChange: (v: DeckLook) => void; disabled?: boolean }) {
+  return (
+    <div className="pres-looks" role="radiogroup" aria-label="Linha visual">
+      {LOOKS.map((l) => (
+        <button key={l.id} type="button" role="radio" aria-checked={value === l.id} title={l.hint} disabled={disabled} className={'pres-look' + (value === l.id ? ' is-active' : '')} onClick={() => onChange(l.id)}>
+          {l.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function useSairaThin() {
+  useEffect(() => {
+    if (document.getElementById('font-saira-thin')) return;
+    const link = document.createElement('link');
+    link.id = 'font-saira-thin';
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Saira:wght@100;200;300;400;600;700&display=swap';
+    document.head.appendChild(link);
+  }, []);
+}
+
+function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck: Deck; kb: Knowledge; presenter: Brand; state: State; current: number; onPick: (i: number) => void }) {
+  useSairaThin();
+  const own = (id: string) => state.assets.filter((a) => a.brandId === id);
+  const presAssets = own(presenter.id);
+  const fonts = useBrandFonts(presenter, presAssets.filter((a) => a.category === 'font'));
+  const pickLogo = useLogoPicker(presAssets.filter((a) => a.category === 'logo' && /^image\//.test(a.mime)));
+  const client = state.brands.find((b) => b.id === deck.clientBrandId);
+  const pickClient = useLogoPicker(client ? own(client.id).filter((a) => a.category === 'logo' && /^image\//.test(a.mime)) : []);
+  const palette = parsePalette(presenter.colors);
+  const primary = palette[0]?.hex || '#4700ff';
+  const second = palette[1]?.hex || '#0f1540';
+  const chipBg = contrast('#ffffff', primary) >= 3 ? primary : '#14171f';
+
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.5);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setScale(Math.min(1, el.clientWidth / PW)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const H: CSSProperties = { fontFamily: "'Saira', sans-serif", fontWeight: 100, textTransform: 'uppercase', letterSpacing: '.01em', lineHeight: 1.02 };
+  const B: CSSProperties = { fontFamily: fonts.text };
+  const split = (x: string) => {
+    const [a, ...b] = x.split('|');
+    return [a.trim(), b.join('|').trim()];
+  };
+  // Sem foto: listras verticais nas cores da marca (no espírito da referência).
+  const stripes = `repeating-linear-gradient(90deg, rgba(255,255,255,.10) 0 2px, transparent 2px 14px), linear-gradient(100deg, #0b0b0e 0%, ${primary} 45%, ${second} 100%)`;
+  const Img = ({ src, className, children }: { src: string; className?: string; children?: ReactNode }) => (
+    <div className={'ed-img ' + (className || '')} style={{ backgroundImage: src ? `url(${src})` : stripes }}>
+      {children}
+    </div>
+  );
+  const Chip = ({ children, solid }: { children: ReactNode; solid?: boolean }) => <span className={'ed-chip' + (solid ? ' solid' : '')} style={solid ? { background: chipBg } : undefined}>{children}</span>;
+
+  const Frame = ({ i, children, dark }: { i: number; children: ReactNode; dark?: boolean }) => {
+    const logo = pickLogo('#0b0b0e');
+    return (
+      <div className={'bb-frame pres-frame' + (i === current ? ' is-current' : '')} style={{ width: PW * scale, height: PH * scale }} onClick={() => onPick(i)}>
+        <div className={'bb-page pres-page ed-page' + (dark ? ' is-dark' : '')} style={{ transform: `scale(${scale})`, ...B }}>
+          <div className="ed-bar">
+            {logo ? <img src={logo.url} alt={kb.company} /> : <strong>{kb.company}</strong>}
+            <span>{kb.tagline || deck.line}</span>
+          </div>
+          <div className="ed-body">{children}</div>
+          <span className="ed-num">{String(i + 1).padStart(2, '0')}</span>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div ref={box} className="bb-pages">
+      {deck.slides.map((s, i) => {
+        const items = s.bullets.filter(Boolean);
+        const tag = <Chip solid>{deck.line}</Chip>;
+        if (s.kind === 'capa') {
+          const cl = pickClient('#0b0b0e');
+          return (
+            <Frame key={i} i={i}>
+              <Img src={s.image} className="ed-full">
+                <div className="ed-shade" />
+                <div className="ed-cover">
+                  <small>{new Date().getFullYear()}{deck.clientName ? ` · ${deck.clientName}` : ''}</small>
+                  <h1 style={H}>{s.title}</h1>
+                  {s.subtitle ? <p>{s.subtitle}</p> : null}
+                </div>
+                {cl ? <img className="ed-client" src={cl.url} alt={deck.clientName} /> : null}
+              </Img>
+            </Frame>
+          );
+        }
+        if (s.kind === 'secao' || s.kind === 'cta' || s.kind === 'citacao')
+          return (
+            <Frame key={i} i={i}>
+              <Img src={s.image} className="ed-full">
+                <div className="ed-shade" />
+                <div className={s.kind === 'secao' ? 'ed-section' : 'ed-cover'}>
+                  <h2 style={{ ...H, fontSize: s.kind === 'secao' ? 78 : 96 }}>{s.kind === 'citacao' ? `“${s.title}”` : s.title}</h2>
+                  {s.subtitle ? <p>{s.subtitle}</p> : null}
+                  {s.kind === 'cta' ? (
+                    <>
+                      {items.length ? <div className="ed-chips">{items.map((b, k) => <Chip key={k}>{b}</Chip>)}</div> : null}
+                      {kb.contact || kb.website ? <p className="ed-contact">{[kb.contact, kb.website].filter(Boolean).join(' · ')}</p> : null}
+                    </>
+                  ) : null}
+                </div>
+              </Img>
+            </Frame>
+          );
+        if (s.kind === 'topicos' || s.kind === 'etapas') {
+          const many = items.slice(0, 6);
+          return (
+            <Frame key={i} i={i}>
+              <div className="ed-portfolio">
+                <div className="ed-panel ed-dark">
+                  {tag}
+                  <h2 style={{ ...H, fontSize: 52 }}>{s.title}</h2>
+                  {s.subtitle ? <p>{s.subtitle}</p> : null}
+                </div>
+                <div className="ed-grid" style={{ gridTemplateColumns: `repeat(${many.length > 4 ? 3 : 2}, 1fr)` }}>
+                  {many.map((b, k) => {
+                    const [n, t] = split(b);
+                    return (
+                      <div key={k} className="ed-panel ed-card">
+                        <span className="ed-ico">{s.kind === 'etapas' ? String(k + 1).padStart(2, '0') : <Ico name={s.icons[k]} size={24} color="#14171f" />}</span>
+                        <strong style={{ ...H, fontWeight: 200, fontSize: 30 }}>{t ? n : b}</strong>
+                        {t ? <p>{t}</p> : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </Frame>
+          );
+        }
+        if (s.kind === 'numeros')
+          return (
+            <Frame key={i} i={i}>
+              <div className="ed-split">
+                <div className="ed-panel">
+                  {tag}
+                  <h2 style={{ ...H, fontSize: 56 }}>{s.title}</h2>
+                  <div className="ed-stats">
+                    {items.slice(0, 4).map((b, k) => {
+                      const [n, t] = split(b);
+                      return (
+                        <div key={k}>
+                          <strong style={{ ...H, fontSize: 84 }}>{n}</strong>
+                          <span>{t}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <Img src={s.image} className="ed-panel">
+                  {s.subtitle ? <div className="ed-float">{s.subtitle}</div> : null}
+                </Img>
+              </div>
+            </Frame>
+          );
+        if (s.kind === 'comparacao')
+          return (
+            <Frame key={i} i={i}>
+              <div className="ed-portfolio">
+                <div className="ed-panel ed-dark">
+                  {tag}
+                  <h2 style={{ ...H, fontSize: 52 }}>{s.title}</h2>
+                  {s.subtitle ? <p>{s.subtitle}</p> : null}
+                </div>
+                <div className="ed-compare">
+                  <div className="ed-panel ed-card">
+                    <small>Hoje</small>
+                    {items.map((b, k) => <p key={k}>{split(b)[0]}</p>)}
+                  </div>
+                  <div className="ed-panel ed-card" style={{ background: primary, color: contrast('#ffffff', primary) >= 3 ? '#fff' : '#14171f' }}>
+                    <small>Com a {kb.company}</small>
+                    {items.map((b, k) => <p key={k}>{split(b)[1] || '—'}</p>)}
+                  </div>
+                </div>
+              </div>
+            </Frame>
+          );
+        // texto / imagem: painel de texto + foto grande com painel flutuante de tópicos
+        return (
+          <Frame key={i} i={i}>
+            <div className={'ed-split' + (i % 2 ? ' rev' : '')}>
+              <div className="ed-panel">
+                {tag}
+                <h2 style={{ ...H, fontSize: 60 }}>{s.title}</h2>
+                {s.subtitle ? <p className="ed-lead">{s.subtitle}</p> : null}
+              </div>
+              <Img src={s.image} className="ed-panel">
+                {items.length ? (
+                  <div className="ed-float">
+                    <small>Destaques</small>
+                    <div className="ed-chips">{items.slice(0, 6).map((b, k) => <Chip key={k}>{split(b)[0]}</Chip>)}</div>
+                  </div>
+                ) : null}
+              </Img>
+            </div>
           </Frame>
         );
       })}

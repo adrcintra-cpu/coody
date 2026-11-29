@@ -632,8 +632,11 @@ export type SlideKind = (typeof SLIDE_KINDS)[number];
 export const SLIDE_ICONS = ['target', 'trending-up', 'rocket', 'zap', 'bot', 'brain', 'cpu', 'workflow', 'settings', 'repeat', 'clock', 'calendar', 'users', 'user-check', 'handshake', 'message-circle', 'mail', 'phone', 'megaphone', 'search', 'globe', 'smartphone', 'monitor', 'shopping-cart', 'credit-card', 'dollar-sign', 'shield-check', 'lock', 'database', 'cloud', 'layers', 'layout', 'pen-tool', 'palette', 'camera', 'video', 'sparkles', 'lightbulb', 'compass', 'map', 'flag', 'award', 'check-circle', 'file-text', 'link', 'gauge', 'heart'] as const;
 export type SlideIcon = (typeof SLIDE_ICONS)[number];
 export type DeckSlide = { kind: SlideKind; title: string; subtitle: string; bullets: string[]; icons: string[]; notes: string; image: string; imagePrompt: string };
+export const DECK_LOOKS = ['classico', 'editorial'] as const;
+export type DeckLook = (typeof DECK_LOOKS)[number];
 export type Deck = {
   id: string;
+  look: DeckLook;
   title: string;
   line: string;
   clientBrandId: string;
@@ -712,6 +715,7 @@ export function parseDeck(raw: unknown, base: Pick<Deck, 'id' | 'createdAt' | 'c
   const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   return {
     id: base.id,
+    look: (DECK_LOOKS as readonly string[]).includes(String(d.look)) ? (d.look as DeckLook) : 'classico',
     title: clip(d.title, 160) || 'Apresentação',
     line: clip(d.line, 80),
     clientBrandId: clip(d.clientBrandId, 80),

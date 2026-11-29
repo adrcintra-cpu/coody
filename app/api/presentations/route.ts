@@ -248,6 +248,7 @@ export async function POST(request: Request) {
     const deck = parseDeck(
       {
         title: out.title,
+        look: data.look,
         line,
         clientBrandId: brand?.id || '',
         clientName: brand?.name || str(data.clientName, 120),
