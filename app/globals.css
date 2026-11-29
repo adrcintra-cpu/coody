@@ -3069,3 +3069,10 @@ h3 {
 .dark .bg-\[\#e8e9ed\] { background-color: rgb(255 255 255 / .1); }
 .dark .border-\[rgb\(15_21_64\/\.06\)\], .dark .border-\[rgb\(15_21_64\/\.08\)\], .dark .border-\[rgb\(15_21_64\/\.1\)\], .dark .border-\[\#dcdde2\] { border-color: rgb(255 255 255 / .1); }
 .dark .border-\[rgb\(15_21_64\/\.25\)\] { border-color: rgb(255 255 255 / .25); }
+/* Tema escuro: títulos, testeira, painéis, campos e botões de contorno */
+.dark h1, .dark h2, .dark h3, .dark .oxy-pagehead-title { color: #eceef3; }
+.dark .oxy-pagehead-sub { color: #9aa0ad; }
+.dark .panel { background: rgb(255 255 255 / .04); }
+.dark .outline-btn { background: rgb(255 255 255 / .06); color: #eceef3; }
+.dark .month-input, .dark select, .dark input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), .dark textarea { color: #eceef3; color-scheme: dark; }
+.dark select, .dark .month-input { background-color: rgb(255 255 255 / .06) !important; border-color: rgb(255 255 255 / .12) !important; }
