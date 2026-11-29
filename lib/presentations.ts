@@ -732,7 +732,18 @@ export function parseDeck(raw: unknown, base: Pick<Deck, 'id' | 'createdAt' | 'c
 }
 
 /** O que a IA recebe da base de conhecimento (só a linha escolhida vai com detalhes). */
+/** Linha especial: a apresentação cobre o hub inteiro (todas as linhas da base). */
+export const ALL_LINES = 'Todas as linhas (hub completo)';
+
 export function knowledgeForAI(kb: Knowledge, line: string) {
+  if (line === ALL_LINES) {
+    return {
+      empresa: kb.company, slogan: kb.tagline, site: kb.website, contato: kb.contact, sobre: kb.about,
+      diferenciais: kb.differentials, metodologia: kb.methodology, cases: kb.cases, numerosVerificados: kb.numbers,
+      escopo: 'Apresentação integrada de todas as linhas: mostre o hub como um todo, agrupe as linhas por afinidade e destaque como elas se conectam para o cliente.',
+      todasAsLinhas: kb.lines.map((l) => ({ nome: l.name, descricao: l.description, servicos: l.services.slice(0, 12) })),
+    };
+  }
   const chosen = kb.lines.find((l) => l.name === line);
   return {
     empresa: kb.company,

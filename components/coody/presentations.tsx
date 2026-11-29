@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import type { Asset, Brand, State } from '@/lib/types';
 import { contrast, parsePalette } from '@/lib/brand-kit';
-import { SLIDE_KINDS, type Deck, type DeckLook, type DeckSlide, type Knowledge, type SlideKind } from '@/lib/presentations';
+import { ALL_LINES, SLIDE_KINDS, type Deck, type DeckLook, type DeckSlide, type Knowledge, type SlideKind } from '@/lib/presentations';
 import { PH, PW, useBrandFonts, useLogoPicker } from './brandbook';
 import { can } from '@/lib/permissions';
 
@@ -311,7 +311,7 @@ function KnowledgeEditor({ kb, brands, canEdit, onSaved }: { kb: Knowledge; bran
 /* ---------------- nova apresentação ---------------- */
 
 function NewDeck({ kb, brands, onCreated }: { kb: Knowledge; brands: Brand[]; onCreated: (d: Deck) => void }) {
-  const [line, setLine] = useState(kb.lines[0]?.name || '');
+  const [line, setLine] = useState(ALL_LINES);
   const [clientBrandId, setClientBrandId] = useState('');
   const [clientName, setClientName] = useState('');
   const [clientSegment, setClientSegment] = useState('');
@@ -341,11 +341,12 @@ function NewDeck({ kb, brands, onCreated }: { kb: Knowledge; brands: Brand[]; on
       <label className="pres-field">
         <span>Linha</span>
         <select value={line} onChange={(e) => setLine(e.target.value)}>
+          <option value={ALL_LINES}>{ALL_LINES}</option>
           {kb.lines.map((l) => (
             <option key={l.name}>{l.name}</option>
           ))}
         </select>
-        {chosen?.services.length ? <small className="muted">{chosen.services.slice(0, 8).join(' · ')}{chosen.services.length > 8 ? '…' : ''}</small> : null}
+        {line === ALL_LINES ? <small className="muted">Apresenta o hub inteiro: {kb.lines.length} linhas integradas.</small> : chosen?.services.length ? <small className="muted">{chosen.services.slice(0, 8).join(' · ')}{chosen.services.length > 8 ? '…' : ''}</small> : null}
       </label>
       <LookPicker value={look} onChange={setLook} />
       <div className="pres-grid">

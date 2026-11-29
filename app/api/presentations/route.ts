@@ -4,7 +4,7 @@ import { authorize, forbid } from '@/lib/auth';
 import { database } from '@/lib/repository';
 import { openaiRequest } from '@/lib/openai-client';
 import { responseText } from '@/lib/art-direction';
-import { CATALOG_VERSION, defaultKnowledge, mergeCatalog, knowledgeForAI, parseDeck, parseKnowledge, parseSlide, SLIDE_ICONS, SLIDE_KINDS, type Deck } from '@/lib/presentations';
+import { ALL_LINES, CATALOG_VERSION, defaultKnowledge, mergeCatalog, knowledgeForAI, parseDeck, parseKnowledge, parseSlide, SLIDE_ICONS, SLIDE_KINDS, type Deck } from '@/lib/presentations';
 
 /**
  * Apresentações do OxyStudio.
@@ -207,7 +207,7 @@ export async function POST(request: Request) {
 
     if (data.action !== 'generate') throw new Error('Ação inválida.');
     const line = str(data.line, 80);
-    if (!kb.lines.some((l) => l.name === line)) throw new Error('Escolha uma linha da base de conhecimento.');
+    if (line !== ALL_LINES && !kb.lines.some((l) => l.name === line)) throw new Error('Escolha uma linha da base de conhecimento.');
     const objective = str(data.objective, 600);
     if (!objective) throw new Error('Diga o objetivo da apresentação.');
     const count = Math.min(20, Math.max(5, Number(data.slides) || 10));
