@@ -403,6 +403,64 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
   };
   /** Gera as lâminas indicadas, uma por vez (a 1ª serve de base visual para as outras). */
   const [artProgress, setArtProgress] = useState('');
+  /** Preenche (ou melhora) um campo com IA, usando a marca, a conversa e o resto da peça. */
+  const [filling, setFilling] = useState('');
+  const fillField = async (field: 'eyebrow' | 'title' | 'text' | 'imagePrompt' | 'name' | 'caption' | 'hashtags') => {
+    const current_ = { eyebrow: s.eyebrow, title: s.title, text: s.text, imagePrompt, name: title, caption, hashtags }[field];
+    setFilling(field);
+    setError('');
+    try {
+      const r = await fetch('/api/openai/studio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'fill',
+          brandId,
+          field,
+          context: { format, index: current, total, slides: slides.map((x) => ({ eyebrow: x.eyebrow, title: x.title, text: x.text })), name: title, caption, imagePrompt, chat: chat.filter((m) => m.role === 'user').slice(-8), current: current_ },
+        }),
+      });
+      const j = (await r.json()) as { value?: string; error?: string };
+      if (!r.ok || typeof j.value !== 'string') throw new Error(j.error || 'A IA não conseguiu preencher.');
+      const v = j.value;
+      if (field === 'eyebrow' || field === 'title' || field === 'text') patch({ [field]: v } as Partial<Slide>);
+      else if (field === 'imagePrompt') setImagePrompt(v);
+      else if (field === 'name') setTitle(v);
+      else if (field === 'caption') setCaption(v);
+      else setHashtags(v);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'A IA não conseguiu preencher.');
+    } finally {
+      setFilling('');
+    }
+  };
+  /** Preenche, um por vez, os campos de texto que ainda estão vazios. */
+  const fillEmpty = async () => {
+    const order: [Parameters<typeof fillField>[0], string][] = [
+      ['title', s.title],
+      ['eyebrow', s.eyebrow],
+      ['text', s.text],
+      ['imagePrompt', imagePrompt],
+      ['name', title],
+      ['caption', caption],
+      ['hashtags', hashtags],
+    ];
+    for (const [f, v] of order) if (!v.trim()) await fillField(f);
+  };
+  const aiFill = (field: Parameters<typeof fillField>[0], has: boolean) => (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.preventDefault();
+        void fillField(field);
+      }}
+      disabled={!!filling || !!busy}
+      title={has ? 'Melhorar com IA' : 'Preencher com IA'}
+      className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold text-[#4700ff] hover:bg-[rgb(71_0_255/.08)] disabled:opacity-50"
+    >
+      {filling === field ? <LoaderCircle size={13} className="animate-spin" /> : <Sparkles size={13} />} {has ? 'Melhorar' : 'Preencher'}
+    </button>
+  );
   /** Ajuste pontual na arte da lâmina atual (o resto da arte fica igual). Guarda a anterior para desfazer. */
   const adjustArt = async () => {
     const instruction = artEdit.trim();
@@ -755,7 +813,7 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
         </div>
       ) : null}
       <label className="block">
-        <span className={label}>Ideia da imagem (opcional)</span>
+        <span className={label + ' flex items-center'}>Ideia da imagem (opcional) {aiFill('imagePrompt', !!imagePrompt.trim())}</span>
         <textarea rows={2} value={imagePrompt} onChange={(e) => setImagePrompt(e.target.value)} placeholder="Ex.: engrenagens de vidro em movimento, luz azul, clima de tecnologia premium" className={field + ' resize-none'} />
       </label>
       <div className="flex flex-wrap gap-2">
@@ -1041,17 +1099,20 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
           </div>
           </>
           )}
+          <button type="button" className="outline-btn w-full justify-center" disabled={!!filling || !!busy} onClick={() => void fillEmpty()}>
+            {filling ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />} {filling ? 'Preenchendo com IA…' : 'Preencher os campos vazios com IA'}
+          </button>
           <label className="block">
-            <span className={label}>Sobretítulo</span>
+            <span className={label + ' flex items-center'}>Sobretítulo {aiFill('eyebrow', !!s.eyebrow.trim())}</span>
             <input value={s.eyebrow} onChange={(e) => patch({ eyebrow: e.target.value })} className={field} maxLength={40} placeholder="Ex.: Black Friday · Dica 01 · Novidade" />
           </label>
           <label className="block">
-            <span className={label}>Título</span>
+            <span className={label + ' flex items-center'}>Título {aiFill('title', !!s.title.trim())}</span>
             <textarea rows={2} value={s.title} onChange={(e) => patch({ title: e.target.value })} className={field + ' resize-none'} maxLength={140} />
             <span className="mt-1 block text-[12px] text-[#737985]">{s.layout === 'ia' ? 'Escrito na arte exatamente assim. Mudou o texto? Crie a arte de novo.' : 'Coloque *asteriscos* numa palavra para destacá-la na cor da marca.'}</span>
           </label>
           <label className="block">
-            <span className={label}>{s.layout === 'lista' ? 'Itens (um por linha)' : s.layout === 'citacao' ? 'Assinatura' : 'Texto'}</span>
+            <span className={label + ' flex items-center'}>{s.layout === 'lista' ? 'Itens (um por linha)' : s.layout === 'citacao' ? 'Assinatura' : 'Texto'} {aiFill('text', !!s.text.trim())}</span>
             <textarea rows={3} value={s.text} onChange={(e) => patch({ text: e.target.value })} className={field + ' resize-none'} maxLength={400} />
           </label>
           {s.layout !== 'ia' ? (
@@ -1174,15 +1235,15 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
 
           <hr className="border-[rgb(15_21_64/.06)]" />
           <label className="block">
-            <span className={label}>Nome da peça</span>
+            <span className={label + ' flex items-center'}>Nome da peça {aiFill('name', !!title.trim())}</span>
             <input value={title} onChange={(e) => setTitle(e.target.value)} className={field} maxLength={200} placeholder="Ex.: Black Friday 20%" />
           </label>
           <label className="block">
-            <span className={label}>Legenda</span>
+            <span className={label + ' flex items-center'}>Legenda {aiFill('caption', !!caption.trim())}</span>
             <textarea rows={4} value={caption} onChange={(e) => setCaption(e.target.value)} className={field + ' resize-y'} />
           </label>
           <label className="block">
-            <span className={label}>Hashtags ({tagsList.length}/5)</span>
+            <span className={label + ' flex items-center'}>Hashtags ({tagsList.length}/5) {aiFill('hashtags', !!hashtags.trim())}</span>
             <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} className={field} placeholder="#marca #tema …" />
           </label>
           <label className="block">
