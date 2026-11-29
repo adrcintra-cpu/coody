@@ -3286,9 +3286,9 @@ html.dark .pres-looks { background: rgb(255 255 255 / 0.08) !important; }
 html.dark .pres-look.is-active { background: #fff !important; color: #14171f !important; }
 
 /* Apresentações — linha Editorial (1536×864) */
-.ed-page { background: #ecebe7 !important; color: #14171f; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.ed-page { background: #f2f1f8 !important; color: #14171f; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
 .ed-page h1, .ed-page h2, .ed-page strong { color: inherit; margin: 0; }
-.ed-bar { height: 58px; flex: none; border-radius: 16px; background: #0b0b0e; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; letter-spacing: .02em; }
+.ed-bar { height: 58px; flex: none; border-radius: 16px; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; letter-spacing: .02em; }
 .ed-bar img { height: 26px; width: auto; }
 .ed-bar strong { font-weight: 300; letter-spacing: .3em; text-transform: uppercase; color: #fff !important; }
 .ed-body { flex: 1; min-height: 0; display: flex; }
@@ -3296,7 +3296,7 @@ html.dark .pres-look.is-active { background: #fff !important; color: #14171f !im
 .ed-num { position: absolute; right: 40px; bottom: 34px; font-size: 13px; color: rgb(255 255 255 / .8); mix-blend-mode: difference; }
 .ed-panel { position: relative; border-radius: 22px; background: #fff; padding: 44px; overflow: hidden; display: flex; flex-direction: column; gap: 22px; }
 .ed-panel p { font-size: 20px; line-height: 1.55; margin: 0; color: #3a3f4a; }
-.ed-dark { background: #0b0b0e; color: #fff; }
+.ed-dark { color: #fff; }
 .ed-dark p { color: rgb(255 255 255 / .72); }
 .ed-img { background-size: cover; background-position: center; border-radius: 22px; position: relative; overflow: hidden; padding: 0; }
 .ed-full { color: #fff; }
@@ -3333,3 +3333,35 @@ html.dark .pres-look.is-active { background: #fff !important; color: #14171f !im
 .ed-compare .ed-card p { border-top: 1px solid rgb(127 127 127 / .25); padding-top: 12px; color: inherit; }
 html.dark .ed-page .ed-panel:not(.ed-dark):not(.ed-img) { background: #fff !important; }
 html.dark .ed-page h1, html.dark .ed-page h2, html.dark .ed-page strong { color: inherit !important; }
+
+.ed-tint, .ed-dots, .ed-glow, .ed-rings { position: absolute; pointer-events: none; }
+.ed-tint { inset: 0; }
+.ed-dots { width: 120px; height: 80px; background-size: 16px 16px; }
+.ed-glow { border-radius: 50%; }
+.ed-panel > *:not(.ed-tint):not(.ed-dots):not(.ed-glow):not(.ed-rings):not(.ed-float):not(.ed-stamp) { position: relative; }
+.ed-cover-grid { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; }
+.ed-cover-text { justify-content: center; padding: 60px 64px; gap: 26px; }
+.ed-cover-text h1 { color: #fff; }
+.ed-cover-text p { font-size: 22px; color: rgb(255 255 255 / .78); max-width: 780px; }
+.ed-kicker { display: flex; align-items: center; gap: 12px; font-size: 16px; letter-spacing: .22em; text-transform: uppercase; color: rgb(255 255 255 / .8); }
+.ed-kicker span { width: 34px; height: 3px; border-radius: 3px; }
+.ed-cover-foot { display: flex; align-items: center; gap: 18px; margin-top: 10px; }
+.ed-cover-foot img { height: 46px; width: auto; }
+.ed-cover-foot strong { font-size: 20px; color: #fff; }
+.ed-stamp { position: absolute; left: 28px; bottom: 28px; display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 20px; border-radius: 999px; font-size: 17px; font-weight: 600; }
+.ed-big-num { font-size: 140px; line-height: 1; }
+.ed-section { left: 80px; right: 520px; }
+.ed-section h2 { color: #fff; }
+.ed-card { overflow: hidden; }
+.ed-card-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; }
+.ed-steps { position: relative; grid-auto-rows: auto; align-content: center; }
+.ed-steps-line { position: absolute; left: 40px; right: 40px; top: 50%; height: 3px; border-radius: 3px; opacity: .5; }
+.ed-chart { justify-content: center; gap: 26px; }
+.ed-stat { display: flex; align-items: center; gap: 26px; }
+.ed-stat svg { flex: none; }
+.ed-stat > div { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.ed-stat strong { color: #fff; line-height: 1; }
+.ed-stat span { font-size: 17px; color: rgb(255 255 255 / .75); }
+.ed-bar-track { display: block; height: 6px; border-radius: 6px; background: rgb(255 255 255 / .12); overflow: hidden; }
+.ed-bar-track b { display: block; height: 100%; border-radius: 6px; }
+.ed-rule { display: block; width: 120px; height: 4px; border-radius: 4px; }

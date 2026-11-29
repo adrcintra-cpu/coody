@@ -912,10 +912,17 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
   const pickLogo = useLogoPicker(presAssets.filter((a) => a.category === 'logo' && /^image\//.test(a.mime)));
   const client = state.brands.find((b) => b.id === deck.clientBrandId);
   const pickClient = useLogoPicker(client ? own(client.id).filter((a) => a.category === 'logo' && /^image\//.test(a.mime)) : []);
-  const palette = parsePalette(presenter.colors);
-  const primary = palette[0]?.hex || '#4700ff';
-  const second = palette[1]?.hex || '#0f1540';
-  const chipBg = contrast('#ffffff', primary) >= 3 ? primary : '#14171f';
+
+  // Paleta da marca que apresenta (sem preto). Faltando cores, completa com a paleta Oxy.
+  const pal = parsePalette(presenter.colors);
+  const byRole = (r: string) => pal.find((c) => c.role === r)?.hex;
+  const notBlack = (h?: string) => (h && contrast('#000000', h) > 1.6 ? h : undefined);
+  const primary = byRole('Primária') || pal[0]?.hex || '#4700ff';
+  const second = byRole('Secundária') || pal[1]?.hex || '#2563eb';
+  const accent = byRole('Destaque') || byRole('Apoio') || pal[2]?.hex || '#22d3ee';
+  const deep = notBlack(byRole('Texto')) || notBlack(byRole('Fundo')) || '#140a4f';
+  const series = [primary, second, accent, '#7c3aed', '#10b981'];
+  const onP = contrast('#ffffff', primary) >= 3 ? '#ffffff' : deep;
 
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.5);
@@ -927,27 +934,48 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
     return () => ro.disconnect();
   }, []);
 
-  const H: CSSProperties = { fontFamily: "'Saira', sans-serif", fontWeight: 100, textTransform: 'uppercase', letterSpacing: '.01em', lineHeight: 1.02 };
+  const H: CSSProperties = { fontFamily: "'Saira', sans-serif", fontWeight: 100, textTransform: 'uppercase', letterSpacing: '.01em', lineHeight: 1.04 };
   const B: CSSProperties = { fontFamily: fonts.text };
+  const fit = (t: string, big: number, small: number) => (t.length > 60 ? small * 0.85 : t.length > 34 ? small : big);
   const split = (x: string) => {
     const [a, ...b] = x.split('|');
     return [a.trim(), b.join('|').trim()];
   };
-  // Sem foto: listras verticais nas cores da marca (no espírito da referência).
-  const stripes = `repeating-linear-gradient(90deg, rgba(255,255,255,.10) 0 2px, transparent 2px 14px), linear-gradient(100deg, #0b0b0e 0%, ${primary} 45%, ${second} 100%)`;
-  const Img = ({ src, className, children }: { src: string; className?: string; children?: ReactNode }) => (
+  const overlay = `linear-gradient(105deg, ${deep}f2 0%, ${deep}cc 32%, ${primary}66 70%, ${second}33 100%)`;
+  const stripes = `repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 2px, transparent 2px 16px), linear-gradient(110deg, ${deep} 0%, ${primary} 55%, ${second} 100%)`;
+  const Img = ({ src, className, tint = true, children }: { src: string; className?: string; tint?: boolean; children?: ReactNode }) => (
     <div className={'ed-img ' + (className || '')} style={{ backgroundImage: src ? `url(${src})` : stripes }}>
+      {src && tint ? <div className="ed-tint" style={{ background: `linear-gradient(160deg, ${primary}40, ${deep}8c)` }} /> : null}
       {children}
     </div>
   );
-  const Chip = ({ children, solid }: { children: ReactNode; solid?: boolean }) => <span className={'ed-chip' + (solid ? ' solid' : '')} style={solid ? { background: chipBg } : undefined}>{children}</span>;
+  // Elementos gráficos: anéis concêntricos, grade de pontos e brilho nas cores da marca.
+  const Rings = ({ size, style }: { size: number; style?: CSSProperties }) => (
+    <svg className="ed-rings" width={size} height={size} viewBox="0 0 100 100" style={style} aria-hidden>
+      {[48, 38, 28, 18].map((r, k) => (
+        <circle key={r} cx="50" cy="50" r={r} fill="none" stroke={k === 1 ? accent : '#ffffff'} strokeOpacity={k === 1 ? 0.9 : 0.25} strokeWidth={k === 1 ? 0.5 : 0.3} strokeDasharray={k === 2 ? '1 2' : undefined} />
+      ))}
+      <circle cx="88" cy="50" r="1.6" fill={accent} />
+    </svg>
+  );
+  const Dots = ({ color, style }: { color: string; style?: CSSProperties }) => <div className="ed-dots" style={{ backgroundImage: `radial-gradient(${color} 1.4px, transparent 1.6px)`, ...style }} aria-hidden />;
+  const Glow = ({ color, style }: { color: string; style?: CSSProperties }) => <div className="ed-glow" style={{ background: `radial-gradient(circle, ${color}88 0%, ${color}00 70%)`, ...style }} aria-hidden />;
+  const Chip = ({ children, solid }: { children: ReactNode; solid?: boolean }) => (
+    <span className={'ed-chip' + (solid ? ' solid' : '')} style={solid ? { background: primary, color: onP } : undefined}>
+      {children}
+    </span>
+  );
+  const num = (v: string) => {
+    const m = v.replace(/\./g, '').replace(',', '.').match(/-?\d+(\.\d+)?/);
+    return m ? Number(m[0]) : NaN;
+  };
 
-  const Frame = ({ i, children, dark }: { i: number; children: ReactNode; dark?: boolean }) => {
-    const logo = pickLogo('#0b0b0e');
+  const Frame = ({ i, children }: { i: number; children: ReactNode }) => {
+    const logo = pickLogo(deep);
     return (
       <div className={'bb-frame pres-frame' + (i === current ? ' is-current' : '')} style={{ width: PW * scale, height: PH * scale }} onClick={() => onPick(i)}>
-        <div className={'bb-page pres-page ed-page' + (dark ? ' is-dark' : '')} style={{ transform: `scale(${scale})`, ...B }}>
-          <div className="ed-bar">
+        <div className="bb-page pres-page ed-page" style={{ transform: `scale(${scale})`, ...B }}>
+          <div className="ed-bar" style={{ background: `linear-gradient(90deg, ${deep} 0%, ${deep} 55%, ${primary} 100%)` }}>
             {logo ? <img src={logo.url} alt={kb.company} /> : <strong>{kb.company}</strong>}
             <span>{kb.tagline || deck.line}</span>
           </div>
@@ -957,6 +985,12 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
       </div>
     );
   };
+  const Dark = ({ children, className }: { children: ReactNode; className?: string }) => (
+    <div className={'ed-panel ed-dark ' + (className || '')} style={{ background: `linear-gradient(160deg, ${deep} 0%, ${deep} 55%, ${primary} 140%)` }}>
+      <Dots color="rgba(255,255,255,.18)" style={{ right: 24, top: 24 }} />
+      {children}
+    </div>
+  );
 
   return (
     <div ref={box} className="bb-pages">
@@ -964,57 +998,82 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
         const items = s.bullets.filter(Boolean);
         const tag = <Chip solid>{deck.line}</Chip>;
         if (s.kind === 'capa') {
-          const cl = pickClient('#0b0b0e');
+          const cl = pickClient(deep);
           return (
             <Frame key={i} i={i}>
-              <Img src={s.image} className="ed-full">
-                <div className="ed-shade" />
-                <div className="ed-cover">
-                  <small>{new Date().getFullYear()}{deck.clientName ? ` · ${deck.clientName}` : ''}</small>
-                  <h1 style={H}>{s.title}</h1>
+              <div className="ed-cover-grid">
+                <div className="ed-panel ed-dark ed-cover-text" style={{ background: `linear-gradient(150deg, ${deep} 0%, ${deep} 60%, ${primary} 130%)` }}>
+                  <Glow color={primary} style={{ left: -160, bottom: -200, width: 520, height: 520 }} />
+                  <Dots color="rgba(255,255,255,.16)" style={{ right: 30, top: 30 }} />
+                  <div className="ed-kicker">
+                    <span style={{ background: accent }} />
+                    {new Date().getFullYear()} · Proposta{deck.clientName ? ` para ${deck.clientName}` : ''}
+                  </div>
+                  <h1 style={{ ...H, fontSize: fit(s.title, 92, 64) }}>{s.title}</h1>
                   {s.subtitle ? <p>{s.subtitle}</p> : null}
+                  <div className="ed-cover-foot">
+                    {cl ? <img src={cl.url} alt={deck.clientName} /> : deck.clientName ? <strong>{deck.clientName}</strong> : null}
+                    <Chip>{deck.line}</Chip>
+                  </div>
                 </div>
-                {cl ? <img className="ed-client" src={cl.url} alt={deck.clientName} /> : null}
-              </Img>
+                <Img src={s.image} className="ed-panel">
+                  <div className="ed-tint" style={{ background: `linear-gradient(200deg, ${primary}00 30%, ${deep}cc 100%)` }} />
+                  <Rings size={420} style={{ right: -90, top: -90 }} />
+                  <div className="ed-stamp" style={{ background: `${primary}e6`, color: onP }}>
+                    <Sparkles size={20} /> {kb.company}
+                  </div>
+                </Img>
+              </div>
             </Frame>
           );
         }
-        if (s.kind === 'secao' || s.kind === 'cta' || s.kind === 'citacao')
+        if (s.kind === 'secao' || s.kind === 'cta' || s.kind === 'citacao') {
+          const n = deck.slides.slice(0, i + 1).filter((x) => x.kind === 'secao').length;
           return (
             <Frame key={i} i={i}>
-              <Img src={s.image} className="ed-full">
-                <div className="ed-shade" />
-                <div className={s.kind === 'secao' ? 'ed-section' : 'ed-cover'}>
-                  <h2 style={{ ...H, fontSize: s.kind === 'secao' ? 78 : 96 }}>{s.kind === 'citacao' ? `“${s.title}”` : s.title}</h2>
+              <Img src={s.image} className="ed-full" tint={false}>
+                <div className="ed-shade" style={{ background: overlay }} />
+                <Rings size={560} style={{ right: 60, top: '50%', marginTop: -280 }} />
+                <Glow color={accent} style={{ right: 180, bottom: -260, width: 520, height: 520 }} />
+                <div className="ed-section">
+                  {s.kind === 'secao' ? <span className="ed-big-num" style={{ ...H, color: accent }}>{String(n).padStart(2, '0')}</span> : null}
+                  <h2 style={{ ...H, fontSize: fit(s.title, s.kind === 'secao' ? 84 : 88, 60) }}>{s.kind === 'citacao' ? `“${s.title}”` : s.title}</h2>
                   {s.subtitle ? <p>{s.subtitle}</p> : null}
                   {s.kind === 'cta' ? (
                     <>
                       {items.length ? <div className="ed-chips">{items.map((b, k) => <Chip key={k}>{b}</Chip>)}</div> : null}
-                      {kb.contact || kb.website ? <p className="ed-contact">{[kb.contact, kb.website].filter(Boolean).join(' · ')}</p> : null}
+                      {kb.contact || kb.website ? <p className="ed-contact" style={{ color: accent }}>{[kb.contact, kb.website].filter(Boolean).join(' · ')}</p> : null}
                     </>
                   ) : null}
                 </div>
               </Img>
             </Frame>
           );
+        }
         if (s.kind === 'topicos' || s.kind === 'etapas') {
           const many = items.slice(0, 6);
+          const steps = s.kind === 'etapas';
           return (
             <Frame key={i} i={i}>
               <div className="ed-portfolio">
-                <div className="ed-panel ed-dark">
+                <Dark>
                   {tag}
-                  <h2 style={{ ...H, fontSize: 52 }}>{s.title}</h2>
+                  <h2 style={{ ...H, fontSize: fit(s.title, 54, 42) }}>{s.title}</h2>
                   {s.subtitle ? <p>{s.subtitle}</p> : null}
-                </div>
-                <div className="ed-grid" style={{ gridTemplateColumns: `repeat(${many.length > 4 ? 3 : 2}, 1fr)` }}>
+                </Dark>
+                <div className={'ed-grid' + (steps ? ' ed-steps' : '')} style={{ gridTemplateColumns: `repeat(${steps ? Math.max(1, many.length) : many.length > 4 ? 3 : 2}, 1fr)` }}>
+                  {steps ? <div className="ed-steps-line" style={{ background: `linear-gradient(90deg, ${primary}, ${second}, ${accent})` }} /> : null}
                   {many.map((b, k) => {
                     const [n, t] = split(b);
+                    const c = series[k % series.length];
                     return (
                       <div key={k} className="ed-panel ed-card">
-                        <span className="ed-ico">{s.kind === 'etapas' ? String(k + 1).padStart(2, '0') : <Ico name={s.icons[k]} size={24} color="#14171f" />}</span>
-                        <strong style={{ ...H, fontWeight: 200, fontSize: 30 }}>{t ? n : b}</strong>
+                        <span className="ed-ico" style={{ background: steps ? c : `${c}1f`, color: steps ? '#fff' : c }}>
+                          {steps ? String(k + 1).padStart(2, '0') : <Ico name={s.icons[k]} size={24} color={c} />}
+                        </span>
+                        <strong style={{ ...H, fontWeight: 200, fontSize: steps && many.length > 4 ? 24 : 30 }}>{t ? n : b}</strong>
                         {t ? <p>{t}</p> : null}
+                        <i className="ed-card-bar" style={{ background: c }} />
                       </div>
                     );
                   })}
@@ -1023,46 +1082,61 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
             </Frame>
           );
         }
-        if (s.kind === 'numeros')
+        if (s.kind === 'numeros') {
+          const stats = items.slice(0, 4).map((b) => {
+            const [n, t] = split(b);
+            return { n, t, v: num(n), pct: /%/.test(n) };
+          });
+          const max = Math.max(1, ...stats.filter((x) => !x.pct && isFinite(x.v)).map((x) => x.v));
           return (
             <Frame key={i} i={i}>
               <div className="ed-split">
                 <div className="ed-panel">
                   {tag}
-                  <h2 style={{ ...H, fontSize: 56 }}>{s.title}</h2>
-                  <div className="ed-stats">
-                    {items.slice(0, 4).map((b, k) => {
-                      const [n, t] = split(b);
-                      return (
-                        <div key={k}>
-                          <strong style={{ ...H, fontSize: 84 }}>{n}</strong>
-                          <span>{t}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <h2 style={{ ...H, fontSize: fit(s.title, 54, 42), color: deep }}>{s.title}</h2>
+                  {s.subtitle ? <p>{s.subtitle}</p> : null}
                 </div>
-                <Img src={s.image} className="ed-panel">
-                  {s.subtitle ? <div className="ed-float">{s.subtitle}</div> : null}
-                </Img>
+                <Dark className="ed-chart">
+                  {stats.map((x, k) => {
+                    const c = series[k % series.length];
+                    const frac = x.pct ? Math.min(100, Math.max(0, x.v)) / 100 : isFinite(x.v) ? x.v / max : 0.6;
+                    return (
+                      <div key={k} className="ed-stat">
+                        <svg width="110" height="110" viewBox="0 0 36 36" aria-hidden>
+                          <circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="3" />
+                          <circle cx="18" cy="18" r="15.9" fill="none" stroke={c} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${frac * 100} 100`} transform="rotate(-90 18 18)" />
+                        </svg>
+                        <div>
+                          <strong style={{ ...H, fontSize: 64 }}>{x.n}</strong>
+                          <span>{x.t}</span>
+                          <i className="ed-bar-track">
+                            <b style={{ width: `${Math.max(6, frac * 100)}%`, background: c }} />
+                          </i>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </Dark>
               </div>
             </Frame>
           );
+        }
         if (s.kind === 'comparacao')
           return (
             <Frame key={i} i={i}>
               <div className="ed-portfolio">
-                <div className="ed-panel ed-dark">
+                <Dark>
                   {tag}
-                  <h2 style={{ ...H, fontSize: 52 }}>{s.title}</h2>
+                  <h2 style={{ ...H, fontSize: fit(s.title, 54, 42) }}>{s.title}</h2>
                   {s.subtitle ? <p>{s.subtitle}</p> : null}
-                </div>
+                </Dark>
                 <div className="ed-compare">
                   <div className="ed-panel ed-card">
-                    <small>Hoje</small>
+                    <small style={{ color: deep }}>Hoje</small>
                     {items.map((b, k) => <p key={k}>{split(b)[0]}</p>)}
                   </div>
-                  <div className="ed-panel ed-card" style={{ background: primary, color: contrast('#ffffff', primary) >= 3 ? '#fff' : '#14171f' }}>
+                  <div className="ed-panel ed-card" style={{ background: `linear-gradient(160deg, ${primary}, ${second})`, color: onP }}>
+                    <Rings size={300} style={{ right: -100, bottom: -100 }} />
                     <small>Com a {kb.company}</small>
                     {items.map((b, k) => <p key={k}>{split(b)[1] || '—'}</p>)}
                   </div>
@@ -1070,19 +1144,21 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
               </div>
             </Frame>
           );
-        // texto / imagem: painel de texto + foto grande com painel flutuante de tópicos
+        // texto / imagem
         return (
           <Frame key={i} i={i}>
             <div className={'ed-split' + (i % 2 ? ' rev' : '')}>
               <div className="ed-panel">
+                <Dots color={`${primary}40`} style={{ right: 24, top: 24 }} />
                 {tag}
-                <h2 style={{ ...H, fontSize: 60 }}>{s.title}</h2>
+                <h2 style={{ ...H, fontSize: fit(s.title, 58, 44), color: deep }}>{s.title}</h2>
                 {s.subtitle ? <p className="ed-lead">{s.subtitle}</p> : null}
+                <i className="ed-rule" style={{ background: `linear-gradient(90deg, ${primary}, ${accent})` }} />
               </div>
               <Img src={s.image} className="ed-panel">
                 {items.length ? (
-                  <div className="ed-float">
-                    <small>Destaques</small>
+                  <div className="ed-float" style={{ background: `${deep}8c` }}>
+                    <small style={{ color: accent }}>Destaques</small>
                     <div className="ed-chips">{items.slice(0, 6).map((b, k) => <Chip key={k}>{split(b)[0]}</Chip>)}</div>
                   </div>
                 ) : null}
