@@ -1335,5 +1335,262 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
 
 type PreviewProps = { deck: Deck; kb: Knowledge; presenter: Brand; state: State; current: number; onPick: (i: number) => void };
 const Preview = memo(function Preview(p: PreviewProps) {
-  return p.deck.look === 'classico' ? <Slides {...p} /> : <EditorialSlides {...p} />;
+  return p.deck.look === 'classico' ? <Slides {...p} /> : p.deck.look === 'impacto' ? <ImpactoSlides {...p} /> : <EditorialSlides {...p} />;
 });
+
+/* ---------- Linha "Impacto": fundo em degradê com grade, títulos gigantes com eco em contorno, fotos arredondadas flutuantes e cápsulas ---------- */
+function ImpactoSlides({ deck, kb, presenter, state, current, onPick }: PreviewProps) {
+  useSairaThin();
+  const own = (id: string) => state.assets.filter((a) => a.brandId === id);
+  const presAssets = own(presenter.id);
+  const fonts = useBrandFonts(presenter, presAssets.filter((a) => a.category === 'font'));
+  const pickLogo = useLogoPicker(presAssets.filter((a) => a.category === 'logo' && /^image\//.test(a.mime)));
+  const client = state.brands.find((b) => b.id === deck.clientBrandId);
+  const pickClient = useLogoPicker(client ? own(client.id).filter((a) => a.category === 'logo' && /^image\//.test(a.mime)) : []);
+  const pal = parsePalette(presenter.colors);
+  const byRole = (r: string) => pal.find((c) => c.role === r)?.hex;
+  const notBlack = (h?: string) => (h && contrast('#000000', h) > 1.6 ? h : undefined);
+  const primary = byRole('Primária') || pal[0]?.hex || '#4700ff';
+  const second = byRole('Secundária') || pal[1]?.hex || '#2563eb';
+  const accent = byRole('Destaque') || byRole('Apoio') || pal[2]?.hex || '#22d3ee';
+  const deep = notBlack(byRole('Texto')) || notBlack(byRole('Fundo')) || '#140a4f';
+  const series = [accent, primary, second, '#7c3aed', '#10b981'];
+
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.5);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setScale(Math.min(1, el.clientWidth / PW)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const H: CSSProperties = { fontFamily: "'Saira', sans-serif", fontWeight: 200, textTransform: 'uppercase', letterSpacing: '.01em', lineHeight: 0.98 };
+  const B: CSSProperties = { fontFamily: fonts.text };
+  const fit = (t: string, big: number, small: number) => (t.length > 60 ? small * 0.8 : t.length > 30 ? small : big);
+  const split = (x: string) => {
+    const [a, ...b] = x.split('|');
+    return [a.trim(), b.join('|').trim()];
+  };
+  const num = (v: string) => {
+    const m = v.replace(/\./g, '').replace(',', '.').match(/-?\d+(\.\d+)?/);
+    return m ? Number(m[0]) : NaN;
+  };
+  // Fundos alternados: profundo, profundo→primária, primária→secundária (sem preto).
+  const bgs = [
+    `linear-gradient(160deg, ${deep} 0%, color-mix(in srgb, ${deep} 70%, ${second}) 100%)`,
+    `linear-gradient(200deg, color-mix(in srgb, ${deep} 85%, ${primary}) 0%, ${primary} 120%)`,
+    `linear-gradient(170deg, ${deep} 10%, color-mix(in srgb, ${primary} 70%, ${second}) 130%)`,
+  ];
+  const fallback = `linear-gradient(140deg, ${primary}, ${second} 60%, ${accent})`;
+  const Photo = ({ src, className, style }: { src: string; className?: string; style?: CSSProperties }) => (
+    <div className={'im-photo ' + (className || '')} style={{ backgroundImage: src ? `url(${src})` : fallback, ...style }} />
+  );
+  const Big = ({ t, size, as = 'h2' }: { t: string; size: number; as?: 'h1' | 'h2' }) => {
+    const Tag = as;
+    return (
+      <div className="im-big">
+        <span aria-hidden style={{ ...H, fontSize: size }}>{t}</span>
+        <Tag style={{ ...H, fontSize: size }}>{t}</Tag>
+      </div>
+    );
+  };
+  const Pill = ({ children, solid }: { children: ReactNode; solid?: boolean }) => (
+    <span className={'im-pill' + (solid ? ' solid' : '')} style={solid ? { background: accent, color: contrast('#ffffff', accent) >= 3 ? '#fff' : deep } : undefined}>
+      {children}
+    </span>
+  );
+  const Frame = ({ i, children, bg }: { i: number; children: ReactNode; bg?: string }) => {
+    const logo = pickLogo(deep);
+    return (
+      <div data-slide={i} className={'bb-frame pres-frame' + (i === current ? ' is-current' : '')} style={{ width: PW * scale, height: PH * scale }} onClick={() => onPick(i)}>
+        <div className="bb-page pres-page im-page" style={{ transform: `scale(${scale})`, background: bg || bgs[i % bgs.length], ...B }}>
+          <div className="im-grid" />
+          <div className="im-top">
+            {logo ? <img src={logo.url} alt={kb.company} /> : <strong>{kb.company}</strong>}
+            <span className="im-capsule" style={{ background: accent }} />
+          </div>
+          {children}
+          <span className="im-num">{String(i + 1).padStart(2, '0')} / {String(deck.slides.length).padStart(2, '0')}</span>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div ref={box} className="bb-pages">
+      {deck.slides.map((s, i) => {
+        const items = s.bullets.filter(Boolean);
+        const flip = i % 2 === 1;
+        const line = deck.line === ALL_LINES ? 'Hub completo' : deck.line;
+        if (s.kind === 'capa') {
+          const cl = pickClient(deep);
+          return (
+            <Frame key={i} i={i}>
+              <div className="im-cover">
+                <div className="im-cover-text">
+                  <Pill solid>{line}</Pill>
+                  <Big t={s.title} size={fit(s.title, 120, 84)} as="h1" />
+                  {s.subtitle ? <p>{s.subtitle}</p> : null}
+                  <div className="im-row">
+                    {cl ? <img src={cl.url} alt={deck.clientName} className="im-client" /> : deck.clientName ? <Pill>Para {deck.clientName}</Pill> : null}
+                    <Pill>{new Date().getFullYear()}</Pill>
+                  </div>
+                </div>
+                <div className="im-stack">
+                  <Photo src={s.image} className="im-tall" />
+                  <Photo src={s.image} className="im-small" style={{ backgroundPosition: '20% 30%', backgroundSize: '260%' }} />
+                </div>
+              </div>
+            </Frame>
+          );
+        }
+        if (s.kind === 'secao' || s.kind === 'cta' || s.kind === 'citacao') {
+          return (
+            <Frame key={i} i={i} bg={s.image ? `linear-gradient(90deg, ${deep}f0 0%, ${deep}b3 45%, ${deep}33 100%), url(${s.image}) center/cover` : undefined}>
+              <div className="im-break">
+                {s.kind === 'secao' ? <Pill solid>{String(deck.slides.slice(0, i + 1).filter((x) => x.kind === 'secao').length).padStart(2, '0')}</Pill> : null}
+                <Big t={s.kind === 'citacao' ? `“${s.title}”` : s.title} size={fit(s.title, 130, 86)} />
+                {s.subtitle ? <p>{s.subtitle}</p> : null}
+                {s.kind === 'cta' ? (
+                  <div className="im-row">
+                    {items.map((b, k) => <Pill key={k}>{b}</Pill>)}
+                    {kb.contact || kb.website ? <Pill solid>{[kb.contact, kb.website].filter(Boolean).join(' · ')}</Pill> : null}
+                  </div>
+                ) : null}
+              </div>
+            </Frame>
+          );
+        }
+        // Coluna de texto padrão (título pequeno em caixa alta + parágrafo)
+        const Text = (
+          <div className="im-col">
+            <h3 style={{ ...H, fontWeight: 600, fontSize: 40, lineHeight: 1.05 }}>{s.title}</h3>
+            {s.subtitle ? <p>{s.subtitle}</p> : null}
+          </div>
+        );
+        if (s.kind === 'topicos' || s.kind === 'etapas') {
+          return (
+            <Frame key={i} i={i}>
+              <div className={'im-two' + (flip ? ' flip' : '')}>
+                <div className="im-col">
+                  <Big t={s.title} size={fit(s.title, 76, 56)} />
+                  {s.subtitle ? <p>{s.subtitle}</p> : null}
+                  <Photo src={s.image} className="im-wide" />
+                </div>
+                <ol className="im-caps">
+                  {items.slice(0, 6).map((b, k) => {
+                    const [n, t] = split(b);
+                    return (
+                      <li key={k}>
+                        <span className="im-cap-ico" style={{ background: series[k % series.length] }}>
+                          {s.kind === 'etapas' ? String(k + 1).padStart(2, '0') : <Ico name={s.icons[k]} size={22} color="#fff" />}
+                        </span>
+                        <div>
+                          <strong>{t ? n : b}</strong>
+                          {t ? <p>{t}</p> : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </Frame>
+          );
+        }
+        if (s.kind === 'linha_tempo') {
+          const marks = items.slice(0, 6).map((b) => {
+            const [p, ...rest] = b.split('|').map((x) => x.trim());
+            return { p, m: rest[0] || '', d: rest.slice(1).join(' | ') };
+          });
+          return (
+            <Frame key={i} i={i}>
+              <div className="im-tl">
+                <div className="im-tl-head">
+                  <Big t={s.title} size={fit(s.title, 80, 58)} />
+                  {s.subtitle ? <p>{s.subtitle}</p> : null}
+                </div>
+                <div className="im-track">
+                  <div className="im-track-bar" style={{ background: `linear-gradient(90deg, ${series.join(', ')})` }} />
+                  {marks.map((x, k) => (
+                    <div key={k} className="im-mark">
+                      <span className="im-node" style={{ borderColor: series[k % series.length] }} />
+                      <Pill solid>{x.p}</Pill>
+                      <strong>{x.m || x.p}</strong>
+                      {x.d ? <p>{x.d}</p> : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Frame>
+          );
+        }
+        if (s.kind === 'numeros' || s.kind === 'grafico') {
+          const data = items.slice(0, s.kind === 'grafico' ? 6 : 4).map((b) => {
+            const [n, t] = split(b);
+            return s.kind === 'grafico' ? { label: n, value: t, v: num(t) } : { label: t, value: n, v: num(n) };
+          });
+          const max = Math.max(1, ...data.filter((x) => isFinite(x.v)).map((x) => x.v));
+          return (
+            <Frame key={i} i={i}>
+              <div className={'im-two' + (flip ? ' flip' : '')}>
+                <div className="im-col">
+                  <Big t={s.title} size={fit(s.title, 76, 56)} />
+                  {s.subtitle ? <p>{s.subtitle}</p> : null}
+                  {s.image ? <Photo src={s.image} className="im-wide" /> : null}
+                </div>
+                <div className="im-bars">
+                  {data.map((x, k) => (
+                    <div key={k} className="im-bar">
+                      <strong style={{ ...H, fontWeight: 300, fontSize: 54 }}>{x.value}</strong>
+                      <div className="im-bar-track">
+                        <div style={{ height: `${isFinite(x.v) ? Math.max(8, (x.v / max) * 100) : 60}%`, background: `linear-gradient(180deg, ${series[k % series.length]}, ${series[k % series.length]}55)` }} />
+                      </div>
+                      <span>{x.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Frame>
+          );
+        }
+        if (s.kind === 'comparacao')
+          return (
+            <Frame key={i} i={i}>
+              <div className="im-compare">
+                <div>
+                  <Pill>Hoje</Pill>
+                  {items.map((b, k) => <p key={k}>{split(b)[0]}</p>)}
+                </div>
+                <div style={{ background: `linear-gradient(160deg, ${primary}, ${second})` }}>
+                  <Pill solid>Com a {kb.company}</Pill>
+                  {items.map((b, k) => <p key={k}>{split(b)[1] || '—'}</p>)}
+                </div>
+                <div className="im-compare-title">
+                  <Big t={s.title} size={fit(s.title, 64, 48)} />
+                </div>
+              </div>
+            </Frame>
+          );
+        // texto / imagem: título gigante + foto arredondada de um lado, texto e cápsulas do outro
+        return (
+          <Frame key={i} i={i}>
+            <div className={'im-two' + (flip ? ' flip' : '')}>
+              <div className="im-media">
+                <Photo src={s.image} className="im-tall" />
+                <div className="im-media-title">
+                  <Big t={s.title.split(' ').slice(0, 3).join(' ')} size={84} />
+                </div>
+              </div>
+              <div className="im-col im-side">
+                {Text}
+                {items.length ? <div className="im-row">{items.slice(0, 5).map((b, k) => <Pill key={k}>{split(b)[0]}</Pill>)}</div> : null}
+                <Pill solid>{line}</Pill>
+              </div>
+            </div>
+          </Frame>
+        );
+      })}
+    </div>
+  );
+}
