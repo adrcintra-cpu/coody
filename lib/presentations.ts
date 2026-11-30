@@ -626,7 +626,7 @@ export type Knowledge = {
   lines: KbLine[];
 };
 
-export const SLIDE_KINDS = ['capa', 'secao', 'texto', 'topicos', 'numeros', 'etapas', 'comparacao', 'citacao', 'imagem', 'cta'] as const;
+export const SLIDE_KINDS = ['capa', 'secao', 'texto', 'topicos', 'numeros', 'etapas', 'comparacao', 'citacao', 'imagem', 'cta', 'linha_tempo', 'grafico'] as const;
 export type SlideKind = (typeof SLIDE_KINDS)[number];
 /** Ícones que a IA pode escolher para cada tópico (nomes do conjunto Lucide desenhados no editor). */
 export const SLIDE_ICONS = ['target', 'trending-up', 'rocket', 'zap', 'bot', 'brain', 'cpu', 'workflow', 'settings', 'repeat', 'clock', 'calendar', 'users', 'user-check', 'handshake', 'message-circle', 'mail', 'phone', 'megaphone', 'search', 'globe', 'smartphone', 'monitor', 'shopping-cart', 'credit-card', 'dollar-sign', 'shield-check', 'lock', 'database', 'cloud', 'layers', 'layout', 'pen-tool', 'palette', 'camera', 'video', 'sparkles', 'lightbulb', 'compass', 'map', 'flag', 'award', 'check-circle', 'file-text', 'link', 'gauge', 'heart'] as const;

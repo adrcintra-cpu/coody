@@ -32,6 +32,8 @@ const KIND_LABEL: Record<SlideKind, string> = {
   citacao: 'Frase',
   imagem: 'Imagem',
   cta: 'Próximo passo',
+  linha_tempo: 'Linha do tempo',
+  grafico: 'Gráfico',
 };
 type Summary = { id: string; title: string; line: string; clientName: string; clientBrandId: string; slides: number; updatedAt: string };
 
@@ -426,10 +428,10 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
     if (!r.ok || !j.url) throw new Error(j.error || 'Não consegui gerar a imagem.');
     return j.url;
   };
-  /** Cria as fotos que a IA sugeriu (capa, seções, imagem e texto), uma por vez, até 5 por apresentação. */
+  /** Cria as fotos que a IA sugeriu (capa, seções, imagem e texto), uma por vez, até 10 por apresentação. */
   const autoImages = async (base: Deck) => {
     const visual = (x: DeckSlide) => !!x.imagePrompt || ['capa', 'secao', 'imagem'].includes(x.kind);
-    const todo = base.slides.map((x, i) => (visual(x) && !x.image ? i : -1)).filter((i) => i >= 0).slice(0, 5);
+    const todo = base.slides.map((x, i) => (visual(x) && !x.image ? i : -1)).filter((i) => i >= 0).slice(0, 10);
     if (!todo.length) return;
     let next = base;
     for (const [k, i] of todo.entries()) {
@@ -780,7 +782,8 @@ function Slides({ deck, kb, presenter, state, current, onPick }: { deck: Deck; k
 
   return (
     <div ref={box} className="bb-pages">
-      {deck.slides.map((s, i) => {
+      {deck.slides.map((raw, i) => {
+        const s = raw.kind === 'linha_tempo' ? { ...raw, kind: 'etapas' as SlideKind } : raw.kind === 'grafico' ? { ...raw, kind: 'numeros' as SlideKind } : raw;
         if (s.kind === 'capa') {
           const logo = pickLogo(primary);
           const cl = pickClient(primary);
@@ -1142,6 +1145,92 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
                     );
                   })}
                 </div>
+              </div>
+            </Frame>
+          );
+        }
+        if (s.kind === 'linha_tempo') {
+          const marks = items.slice(0, 6).map((b) => {
+            const [p, ...rest] = b.split('|').map((x) => x.trim());
+            return { p, m: rest[0] || '', d: rest.slice(1).join(' | ') };
+          });
+          return (
+            <Frame key={i} i={i}>
+              <div className="ed-portfolio ed-tl-wrap">
+                <Dark>
+                  {tag}
+                  <h2 style={{ ...H, fontSize: fit(s.title, 54, 42) }}>{s.title}</h2>
+                  {s.subtitle ? <p>{s.subtitle}</p> : null}
+                </Dark>
+                <div className="ed-panel ed-tl" style={s.image ? { backgroundImage: `linear-gradient(0deg, rgba(255,255,255,.94), rgba(255,255,255,.94)), url(${s.image})`, backgroundSize: 'cover' } : undefined}>
+                  <div className="ed-tl-axis" style={{ background: `linear-gradient(90deg, ${series.join(', ')})` }} />
+                  <ol style={{ gridTemplateColumns: `repeat(${Math.max(1, marks.length)}, 1fr)` }}>
+                    {marks.map((x, k) => {
+                      const c = series[k % series.length];
+                      return (
+                        <li key={k} className={k % 2 ? 'down' : 'up'}>
+                          <span className="ed-tl-dot" style={{ background: c, boxShadow: `0 0 0 8px ${c}26` }} />
+                          <div className="ed-tl-card">
+                            <small style={{ color: c }}>{x.p}</small>
+                            <strong style={{ ...H, fontWeight: 200, fontSize: 26 }}>{x.m || x.p}</strong>
+                            {x.d ? <p>{x.d}</p> : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+              </div>
+            </Frame>
+          );
+        }
+        if (s.kind === 'grafico') {
+          const data = items.slice(0, 6).map((b) => {
+            const [l, v] = split(b);
+            return { l, raw: v, v: num(v) };
+          }).filter((x) => isFinite(x.v));
+          const max = Math.max(1, ...data.map((x) => x.v));
+          const total = data.reduce((a, x) => a + Math.max(0, x.v), 0) || 1;
+          let acc = 0;
+          return (
+            <Frame key={i} i={i}>
+              <div className="ed-split ed-chart-slide">
+                <div className="ed-panel">
+                  <Dots color={`${primary}40`} style={{ right: 24, top: 24 }} />
+                  {tag}
+                  <h2 style={{ ...H, fontSize: fit(s.title, 50, 40), color: deep }}>{s.title}</h2>
+                  {s.subtitle ? <p>{s.subtitle}</p> : null}
+                  <div className="ed-donut">
+                    <svg width="230" height="230" viewBox="0 0 42 42" aria-hidden>
+                      <circle cx="21" cy="21" r="15.9" fill="none" stroke="#ecebf5" strokeWidth="6" />
+                      {data.map((x, k) => {
+                        const part = (Math.max(0, x.v) / total) * 100;
+                        const el = <circle key={k} cx="21" cy="21" r="15.9" fill="none" stroke={series[k % series.length]} strokeWidth="6" strokeDasharray={`${part} ${100 - part}`} strokeDashoffset={25 - acc} />;
+                        acc += part;
+                        return el;
+                      })}
+                    </svg>
+                    <ul>
+                      {data.map((x, k) => (
+                        <li key={k}>
+                          <i style={{ background: series[k % series.length] }} /> {x.l}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                <Dark className="ed-bars-panel">
+                  {s.image ? <div className="ed-tint" style={{ backgroundImage: `url(${s.image})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.18 }} /> : null}
+                  <div className="ed-bars">
+                    {data.map((x, k) => (
+                      <div key={k} className="ed-bar-col">
+                        <strong style={{ ...H, fontSize: 40 }}>{x.raw}</strong>
+                        <div className="ed-bar-fill" style={{ height: `${Math.max(6, (x.v / max) * 100)}%`, background: `linear-gradient(180deg, ${series[k % series.length]}, ${series[k % series.length]}66)` }} />
+                        <span>{x.l}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Dark>
               </div>
             </Frame>
           );
