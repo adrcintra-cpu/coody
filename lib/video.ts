@@ -377,7 +377,11 @@ export async function elevenVoices(): Promise<{ id: string; name: string; labels
   const key = elevenKey();
   if (!key) return [];
   const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': key } });
-  if (!r.ok) throw new Error(r.status === 401 ? 'A chave da ElevenLabs foi recusada.' : 'A ElevenLabs não respondeu (' + r.status + ').');
+  if (!r.ok) {
+    const body = await r.text().catch(() => '');
+    if (/missing_permissions|voices_read/i.test(body)) throw new Error('A chave da ElevenLabs não tem permissão de ler as Vozes (libere "Vozes: Ler" na chave).');
+    throw new Error(r.status === 401 ? 'A chave da ElevenLabs foi recusada (confira se foi colada inteira, sem espaços).' : 'A ElevenLabs não respondeu (' + r.status + ').');
+  }
   const j = (await r.json()) as { voices?: { voice_id: string; name: string; labels?: Record<string, string> }[] };
   return (j.voices || []).map((v) => ({ id: v.voice_id, name: v.name, labels: Object.values(v.labels || {}).filter(Boolean).join(' · ') })).slice(0, 200);
 }
