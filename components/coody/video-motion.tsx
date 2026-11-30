@@ -141,6 +141,25 @@ export function VideoMotion({ state, act, reload }: { state: State; act: Action;
   const [captions, setCaptions] = useState(true);
   const [musicId, setMusicId] = useState('');
   const [narration, setNarration] = useState(false);
+  const [voice, setVoice] = useState('mac');
+  const [voices, setVoices] = useState<{ id: string; name: string; labels: string }[]>([]);
+  const [voiceState, setVoiceState] = useState('');
+  const [voiceError, setVoiceError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/video?voices=1', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((j: { state?: string; voices?: { id: string; name: string; labels: string }[]; error?: string }) => {
+        if (!alive) return;
+        setVoiceState(j.state || '');
+        setVoices(j.voices || []);
+        setVoiceError(j.error || '');
+      })
+      .catch(() => alive && setVoiceState('indisponivel'));
+    return () => {
+      alive = false;
+    };
+  }, []);
   const musicInput = useRef<HTMLInputElement>(null);
   const [style, setStyle] = useState(STYLES[0]);
   const [quality, setQuality] = useState('alta');
@@ -264,6 +283,7 @@ export function VideoMotion({ state, act, reload }: { state: State; act: Action;
           music: musicId ? 'source' : 'none',
           musicAssetId: musicId || null,
           narration,
+          voice: narration ? voice : 'mac',
           style,
           quality,
           briefing,
@@ -517,9 +537,27 @@ export function VideoMotion({ state, act, reload }: { state: State; act: Action;
             <div>
               <span className={label}>Narração</span>
               <label className="flex items-center gap-2 text-[14px] font-semibold text-[#262b36]">
-                <input type="checkbox" checked={narration} onChange={(e) => setNarration(e.target.checked)} className="size-4 accent-[#4700ff]" /> Narrar com a voz do Mac
+                <input type="checkbox" checked={narration} onChange={(e) => setNarration(e.target.checked)} className="size-4 accent-[#4700ff]" /> Narrar o vídeo
               </label>
-              <span className="mt-1 block text-[12px] text-[#737985]">Voz Luciana, gravada no seu Mac, sem custo. A IA escreve a fala de cada cena.</span>
+              {narration ? (
+                <select aria-label="Voz da narração" value={voice} onChange={(e) => setVoice(e.target.value)} className="mt-2 h-10 w-full rounded-[12px] border border-[rgb(15_21_64/.14)] bg-white px-3 text-[14px]">
+                  <option value="mac">Voz do Mac (Luciana, sem custo)</option>
+                  {voices.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      ElevenLabs · {v.name}{v.labels ? ` (${v.labels})` : ''}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              <span className="mt-1 block text-[12px] text-[#737985]">
+                {voiceState === 'operacional'
+                  ? 'ElevenLabs: voz natural e profissional, cobrada em créditos da sua conta ElevenLabs. A IA escreve a fala de cada cena.'
+                  : voiceState === 'aguardando_integracao'
+                    ? 'ElevenLabs aguardando integração: falta a chave ELEVENLABS_API_KEY no servidor. Por enquanto, voz do Mac.'
+                    : voiceState === 'indisponivel'
+                      ? 'ElevenLabs indisponível: ' + voiceError + ' Por enquanto, voz do Mac.'
+                      : 'A IA escreve a fala de cada cena.'}
+              </span>
             </div>
           </div>
 

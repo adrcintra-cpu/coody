@@ -9,6 +9,8 @@ import {
   WORKER_ONLINE_MS,
   type JobRow,
   type VideoRequest,
+  elevenKey,
+  elevenVoices,
 } from '@/lib/video';
 
 /**
@@ -30,6 +32,15 @@ export async function GET(request: Request) {
   if (user instanceof Response) return user;
   try {
     await ensureVideoTables();
+    // Vozes da ElevenLabs para a narração (só lista; a chave fica no servidor).
+    if (new URL(request.url).searchParams.get('voices')) {
+      if (!elevenKey()) return Response.json({ state: 'aguardando_integracao', voices: [] });
+      try {
+        return Response.json({ state: 'operacional', voices: await elevenVoices() });
+      } catch (e) {
+        return Response.json({ state: 'indisponivel', error: e instanceof Error ? e.message : String(e), voices: [] });
+      }
+    }
     const w = await activeWorkspace(request);
     const jobs = await database()
       .prepare('SELECT * FROM video_jobs WHERE workspaceId=? ORDER BY createdAt DESC LIMIT 80')

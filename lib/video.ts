@@ -51,6 +51,8 @@ export type VideoRequest = {
   music: 'none' | 'source';
   musicAssetId: string | null;
   narration: boolean;
+  /** Voz da narração: 'mac' (voz do Mac, grátis) ou o id de uma voz da ElevenLabs. */
+  voice: string;
   style: (typeof STYLES)[number];
   quality: keyof typeof QUALITIES;
   briefing: string;
@@ -193,6 +195,7 @@ export function cleanRequest(raw: Record<string, unknown>): VideoRequest {
     musicAssetId: id(raw.musicAssetId) || null,
     // Briefing com falas de "Narração:" já pede narração
     narration: raw.narration === true || /narra[çc][ãa]o\s*:/i.test(briefing),
+    voice: typeof raw.voice === 'string' && /^[A-Za-z0-9]{10,40}$/.test(raw.voice) ? raw.voice : 'mac',
     style: STYLES.find((s) => s === raw.style) ?? 'Liquid Glass',
     quality: (Object.keys(QUALITIES).find((q) => q === raw.quality) as VideoRequest['quality']) ?? 'alta',
     briefing,
@@ -366,3 +369,29 @@ export const WORKER_ONLINE_MS = 60_000;
 /** Produção parada (worker caiu) volta para a fila depois disto; 3 tentativas no máximo. */
 export const STALE_MS = 20 * 60_000;
 export const MAX_ATTEMPTS = 3;
+
+/** ElevenLabs (narração): chave só no servidor, em ELEVENLABS_API_KEY. */
+export const elevenKey = () => cfg().ELEVENLABS_API_KEY ?? '';
+export const ELEVEN_MODEL = () => cfg().ELEVENLABS_MODEL || 'eleven_multilingual_v2';
+export async function elevenVoices(): Promise<{ id: string; name: string; labels: string }[]> {
+  const key = elevenKey();
+  if (!key) return [];
+  const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': key } });
+  if (!r.ok) throw new Error(r.status === 401 ? 'A chave da ElevenLabs foi recusada.' : 'A ElevenLabs não respondeu (' + r.status + ').');
+  const j = (await r.json()) as { voices?: { voice_id: string; name: string; labels?: Record<string, string> }[] };
+  return (j.voices || []).map((v) => ({ id: v.voice_id, name: v.name, labels: Object.values(v.labels || {}).filter(Boolean).join(' · ') })).slice(0, 200);
+}
+export async function elevenSpeak(voiceId: string, text: string): Promise<ArrayBuffer> {
+  const key = elevenKey();
+  if (!key) throw new Error('ElevenLabs sem chave configurada.');
+  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
+    method: 'POST',
+    headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+    body: JSON.stringify({ text: text.slice(0, 2500), model_id: ELEVEN_MODEL(), voice_settings: { stability: 0.5, similarity_boost: 0.75, style: 0.2, use_speaker_boost: true } }),
+  });
+  if (!r.ok) {
+    const msg = await r.text().catch(() => '');
+    throw new Error(r.status === 401 ? 'A chave da ElevenLabs foi recusada.' : /quota|credits/i.test(msg) ? 'Créditos da ElevenLabs esgotados.' : 'A ElevenLabs não gerou a narração (' + r.status + ').');
+  }
+  return r.arrayBuffer();
+}

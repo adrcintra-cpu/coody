@@ -15,6 +15,8 @@ import {
   type JobRow,
   type SourceInfo,
   type VideoRequest,
+  elevenKey,
+  elevenSpeak,
 } from '@/lib/video';
 
 /**
@@ -91,6 +93,16 @@ export async function POST(request: Request) {
         .bind(str(data.stage, 120) || job.stage, Math.max(0, Math.min(99, Math.round(Number(data.progress) || 0))), now, now, job.id)
         .run();
       return json({ ok: true });
+    }
+
+    if (data.action === 'tts') {
+      // Narração da cena pela ElevenLabs (a chave fica aqui no servidor; o worker só recebe o áudio).
+      const req = JSON.parse(job.request) as VideoRequest;
+      if (!req.voice || req.voice === 'mac' || !elevenKey()) return json({ provider: 'mac' });
+      const text = str(data.text, 2500);
+      if (!text) throw new Error('Fala vazia.');
+      const audio = await elevenSpeak(req.voice, text);
+      return new Response(audio, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' } });
     }
 
     if (data.action === 'file') {
