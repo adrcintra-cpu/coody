@@ -3543,3 +3543,8 @@ html.dark .brand-picker-list button.is-on { color: #fff !important; }
 html.dark .brand-card { background: rgb(255 255 255 / .05) !important; border-color: rgb(255 255 255 / .1) !important; color: #f4f5f8 !important; }
 html.dark .brand-card small { color: rgb(255 255 255 / .6) !important; }
 @media (prefers-reduced-motion: reduce) { .brand-card { transition: none; } .brand-card:hover { transform: none; } }
+
+/* Avisos claros no modo escuro: botões internos visíveis (antes ficavam brancos sobre fundo claro) */
+.notice .outline-btn { color: #14171f !important; background: #fff !important; border: 1px solid rgb(15 21 64 / .18) !important; }
+.notice .outline-btn.danger { color: #b42318 !important; border-color: rgb(180 35 24 / .35) !important; }
+.notice .text-btn { color: #4700ff !important; font-weight: 600; }
