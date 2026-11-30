@@ -493,7 +493,8 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
       } else {
         const { slide } = await api<{ slide: DeckSlide }>({ method: 'POST', body: JSON.stringify({ action: 'slide', deck, index: current, instruction }) });
         patch(slide);
-        setAiMsg('Lâmina ajustada. Confira e clique em Salvar.');
+        showSlide(current);
+        setAiMsg(`Lâmina ${current + 1} ajustada. Confira e clique em Salvar.`);
       }
       setInstruction('');
     } catch (e) {
@@ -555,6 +556,42 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
     [state.assets, presenter.id, deck.clientBrandId],
   );
 
+  // A lâmina editada no painel acompanha a que está no meio da tela (senão o ajuste ia para a lâmina 1, fora de vista).
+  const stage = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (!following.current) return;
+        const mid = window.innerHeight / 2;
+        let best = -1;
+        let dist = Infinity;
+        stage.current?.querySelectorAll<HTMLElement>('[data-slide]').forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const d = Math.abs(r.top + r.height / 2 - mid);
+          if (d < dist) {
+            dist = d;
+            best = Number(el.dataset.slide);
+          }
+        });
+        if (best >= 0) setCurrent(best);
+      });
+    };
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll, { capture: true });
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  const showSlide = (i: number) => {
+    following.current = false;
+    requestAnimationFrame(() => {
+      stage.current?.querySelector(`[data-slide="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => (following.current = true), 900);
+    });
+  };
   // A prévia renderiza em segundo plano: digitar nos campos não espera as 15 lâminas redesenharem.
   const preview = useDeferredValue(deck);
   return (
@@ -597,7 +634,7 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
         </p>
       ) : null}
       <div className="pres-work">
-        <div className="pres-stage">
+        <div className="pres-stage" ref={stage}>
           <Preview deck={preview} kb={kb} presenter={presenter} state={state} current={current} onPick={setCurrent} />
         </div>
         {s ? (
@@ -729,7 +766,7 @@ function Slides({ deck, kb, presenter, state, current, onPick }: { deck: Deck; k
   const Frame = ({ i, bg, ink, children }: { i: number; bg: string; ink: string; children: ReactNode }) => {
     const logo = pickLogo(bg);
     return (
-      <div className={'bb-frame pres-frame' + (i === current ? ' is-current' : '')} style={{ width: PW * scale, height: PH * scale }} onClick={() => onPick(i)}>
+      <div data-slide={i} className={'bb-frame pres-frame' + (i === current ? ' is-current' : '')} style={{ width: PW * scale, height: PH * scale }} onClick={() => onPick(i)}>
         <div className="bb-page pres-page" style={{ background: bg, color: ink, transform: `scale(${scale})`, ...B }}>
           {children}
           <div className="bb-foot" style={{ color: ink === '#ffffff' ? 'rgba(255,255,255,.7)' : '#737985' }}>
@@ -999,7 +1036,7 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
   const Frame = ({ i, children }: { i: number; children: ReactNode }) => {
     const logo = pickLogo(deep);
     return (
-      <div className={'bb-frame pres-frame' + (i === current ? ' is-current' : '')} style={{ width: PW * scale, height: PH * scale }} onClick={() => onPick(i)}>
+      <div data-slide={i} className={'bb-frame pres-frame' + (i === current ? ' is-current' : '')} style={{ width: PW * scale, height: PH * scale }} onClick={() => onPick(i)}>
         <div className="bb-page pres-page ed-page" style={{ transform: `scale(${scale})`, ...B }}>
           <div className="ed-bar" style={{ background: `linear-gradient(90deg, ${deep} 0%, ${deep} 55%, ${primary} 100%)` }}>
             {logo ? <img src={logo.url} alt={kb.company} /> : <strong>{kb.company}</strong>}
