@@ -205,6 +205,61 @@ export async function POST(request: Request) {
       return Response.json({ slide });
     }
 
+    if (data.action === 'deck') {
+      // Ajuste da apresentação inteira: reordena, junta, separa, cria ou remove lâminas conforme o pedido.
+      const deck = data.deck as Record<string, unknown> | undefined;
+      const slides = (Array.isArray(deck?.slides) ? (deck!.slides as unknown[]) : []).map((s) => parseSlide(s));
+      if (!slides.length) throw new Error('Apresentação vazia.');
+      const instruction = str(data.instruction, 1200);
+      if (!instruction) throw new Error('Escreva o ajuste.');
+      const result = await openaiRequest(apiKey(), 'responses', {
+        model: MODEL,
+        store: false,
+        instructions:
+          'Você revisa uma apresentação comercial inteira. Aplique exatamente o pedido (pode mudar textos, tipos, ordem, juntar, separar, criar ou remover lâminas). O que o pedido não menciona fica como está. Para cada lâmina devolvida, "from" é o índice (0 em diante) da lâmina original de onde ela vem, ou -1 se for nova. No máximo 30 lâminas.\n' +
+          RULES,
+        input: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'input_text',
+                text: JSON.stringify({
+                  base: knowledgeForAI(kb, str(deck?.line, 80)),
+                  apresentacao: { titulo: str(deck?.title, 160), cliente: str(deck?.clientName, 120), objetivo: str(deck?.objective, 600) },
+                  laminas: slides.map(({ image: _i, ...s }, i) => ({ indice: i, ...s })),
+                  pedido: instruction,
+                }),
+              },
+            ],
+          },
+        ],
+        text: {
+          format: {
+            type: 'json_schema',
+            name: 'deck_edit',
+            strict: true,
+            schema: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['title', 'slides'],
+              properties: {
+                title: { type: 'string' },
+                slides: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['from', 'slide'], properties: { from: { type: 'integer' }, slide: slideSchema } } },
+              },
+            },
+          },
+        },
+      });
+      const out = JSON.parse(responseText(result) || '{}') as { title?: string; slides?: { from?: number; slide?: unknown }[] };
+      const next = (out.slides || []).slice(0, 30).map((x) => {
+        const src = Number.isInteger(x.from) && x.from! >= 0 ? slides[x.from!] : undefined;
+        return parseSlide({ ...(x.slide as object), image: src?.image || '' });
+      });
+      if (!next.length) throw new Error('A IA não devolveu lâminas. Tente reformular o pedido.');
+      return Response.json({ title: str(out.title, 160), slides: next });
+    }
+
     if (data.action !== 'generate') throw new Error('Ação inválida.');
     const line = str(data.line, 80);
     if (line !== ALL_LINES && !kb.lines.some((l) => l.name === line)) throw new Error('Escolha uma linha da base de conhecimento.');

@@ -411,6 +411,8 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
   latestDeck.current = deck;
   const [busy, setBusy] = useState<'' | 'save' | 'ai' | 'img' | 'pdf' | 'del'>('');
   const [instruction, setInstruction] = useState('');
+  const [scope, setScope] = useState<'slide' | 'deck'>('slide');
+  const [aiMsg, setAiMsg] = useState('');
   const [imgPrompt, setImgPrompt] = useState('');
   const [error, setError] = useState('');
   const [autoMsg, setAutoMsg] = useState('');
@@ -481,12 +483,21 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
   const adjust = async () => {
     setBusy('ai');
     setError('');
+    setAiMsg('');
     try {
-      const { slide } = await api<{ slide: DeckSlide }>({ method: 'POST', body: JSON.stringify({ action: 'slide', deck, index: current, instruction }) });
-      patch(slide);
+      if (scope === 'deck') {
+        const r = await api<{ title: string; slides: DeckSlide[] }>({ method: 'POST', body: JSON.stringify({ action: 'deck', deck, instruction }) });
+        setDeck((d) => ({ ...d, title: r.title || d.title, slides: r.slides }));
+        setCurrent((c) => Math.min(c, r.slides.length - 1));
+        setAiMsg(`Pronto: ${r.slides.length} lâminas ajustadas. Confira e clique em Salvar.`);
+      } else {
+        const { slide } = await api<{ slide: DeckSlide }>({ method: 'POST', body: JSON.stringify({ action: 'slide', deck, index: current, instruction }) });
+        patch(slide);
+        setAiMsg('Lâmina ajustada. Confira e clique em Salvar.');
+      }
       setInstruction('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setAiMsg('Não deu certo: ' + (e instanceof Error ? e.message : String(e)));
     } finally {
       setBusy('');
     }
@@ -615,10 +626,19 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
                 </div>
                 <div className="pres-ai">
                   <span>Ajustar com IA</span>
-                  <textarea rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} placeholder="Ex.: mais curto; foque em geração de leads; transforme em etapas" maxLength={600} />
+                  <div className="pres-looks" role="radiogroup" aria-label="O que ajustar">
+                    <button type="button" role="radio" aria-checked={scope === 'slide'} className={'pres-look' + (scope === 'slide' ? ' is-active' : '')} onClick={() => setScope('slide')}>
+                      Esta lâmina
+                    </button>
+                    <button type="button" role="radio" aria-checked={scope === 'deck'} className={'pres-look' + (scope === 'deck' ? ' is-active' : '')} onClick={() => setScope('deck')}>
+                      Apresentação inteira
+                    </button>
+                  </div>
+                  <textarea rows={scope === 'deck' ? 4 : 2} value={instruction} onChange={(e) => setInstruction(e.target.value)} placeholder={scope === 'deck' ? 'Ex.: junte as lâminas 3 e 4; tire a 7; crie uma lâmina de números depois da 2; deixe tudo mais curto' : 'Ex.: mais curto; foque em geração de leads; transforme em etapas'} maxLength={scope === 'deck' ? 1200 : 600} />
                   <button className="create-btn" disabled={!instruction.trim() || !!busy} onClick={() => void adjust()}>
-                    {busy === 'ai' ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />} Aplicar
+                    {busy === 'ai' ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />} {busy === 'ai' ? (scope === 'deck' ? 'Ajustando a apresentação… (até 1 min)' : 'Ajustando…') : 'Aplicar'}
                   </button>
+                  {aiMsg ? <p role="status" className={aiMsg.startsWith('Não') ? 'kit-warn' : 'muted'}>{aiMsg}</p> : null}
                 </div>
               </>
             )}
