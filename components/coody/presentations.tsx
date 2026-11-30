@@ -1367,7 +1367,7 @@ function ImpactoSlides({ deck, kb, presenter, state, current, onPick }: PreviewP
   }, []);
   const H: CSSProperties = { fontFamily: "'Saira', sans-serif", fontWeight: 200, textTransform: 'uppercase', letterSpacing: '.01em', lineHeight: 0.98 };
   const B: CSSProperties = { fontFamily: fonts.text };
-  const fit = (t: string, big: number, small: number) => (t.length > 60 ? small * 0.8 : t.length > 30 ? small : big);
+  const fit = (t: string, big: number, small: number) => (t.length > 70 ? small * 0.62 : t.length > 45 ? small * 0.78 : t.length > 22 ? small : big);
   const split = (x: string) => {
     const [a, ...b] = x.split('|');
     return [a.trim(), b.join('|').trim()];
@@ -1386,11 +1386,20 @@ function ImpactoSlides({ deck, kb, presenter, state, current, onPick }: PreviewP
   const Photo = ({ src, className, style }: { src: string; className?: string; style?: CSSProperties }) => (
     <div className={'im-photo ' + (className || '')} style={{ backgroundImage: src ? `url(${src})` : fallback, ...style }} />
   );
+  // Eco em contorno: só as primeiras palavras, uma linha acima do título (como na referência).
+  const echo = (t: string) => {
+    let out = '';
+    for (const w of t.replace(/[“”"]/g, '').split(/\s+/)) {
+      if ((out + ' ' + w).trim().length > 16) break;
+      out = (out + ' ' + w).trim();
+    }
+    return out || t.split(/\s+/)[0];
+  };
   const Big = ({ t, size, as = 'h2' }: { t: string; size: number; as?: 'h1' | 'h2' }) => {
     const Tag = as;
     return (
       <div className="im-big">
-        <span aria-hidden style={{ ...H, fontSize: size }}>{t}</span>
+        <span aria-hidden style={{ ...H, fontSize: size }}>{echo(t)}</span>
         <Tag style={{ ...H, fontSize: size }}>{t}</Tag>
       </div>
     );
