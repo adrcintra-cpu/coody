@@ -3433,7 +3433,7 @@ html.dark .ed-page h1, html.dark .ed-page h2, html.dark .ed-page strong { color:
 .im-top strong { font-weight: 300; letter-spacing: .3em; text-transform: uppercase; }
 .im-capsule { width: 64px; height: 18px; border-radius: 99px; opacity: .9; }
 .im-num { position: absolute; right: 72px; bottom: 40px; font-size: 14px; letter-spacing: .2em; color: rgb(255 255 255 / .6); }
-.im-big { position: relative; padding-top: .78em; }
+.im-big { position: relative; }
 .im-big span { position: absolute; left: 0; top: 0; white-space: nowrap; color: transparent; -webkit-text-stroke: 1.5px rgb(255 255 255 / .5); }
 .im-big h1, .im-big h2 { position: relative; }
 .im-pill { display: inline-flex; align-items: center; height: 40px; padding: 0 22px; border-radius: 99px; border: 1px solid rgb(255 255 255 / .35); font-size: 15px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #fff; white-space: nowrap; align-self: flex-start; }

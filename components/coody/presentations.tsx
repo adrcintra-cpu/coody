@@ -1398,7 +1398,7 @@ function ImpactoSlides({ deck, kb, presenter, state, current, onPick }: PreviewP
   const Big = ({ t, size, as = 'h2' }: { t: string; size: number; as?: 'h1' | 'h2' }) => {
     const Tag = as;
     return (
-      <div className="im-big">
+      <div className="im-big" style={{ paddingTop: size * 0.82 }}>
         <span aria-hidden style={{ ...H, fontSize: size }}>{echo(t)}</span>
         <Tag style={{ ...H, fontSize: size }}>{t}</Tag>
       </div>
