@@ -63,7 +63,10 @@ export async function POST(request: Request) {
         .prepare('INSERT INTO video_workers (id,name,lastSeen,info) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,lastSeen=excluded.lastSeen,info=excluded.info')
         .bind(workerId, str(data.name, 80) || 'OxyVideo', now, info)
         .run();
-      return json({ ok: true });
+      // Pedidos da tela (ex.: escolher pasta). O worker sempre confirma no próprio Mac, com o diálogo do macOS.
+      const cmds = (await db.prepare('SELECT id,cmd FROM video_commands WHERE workerId=? ORDER BY createdAt LIMIT 5').bind(workerId).all<{ id: string; cmd: string }>()).results;
+      if (cmds.length) await db.batch(cmds.map((c) => db.prepare('DELETE FROM video_commands WHERE id=?').bind(c.id)));
+      return json({ ok: true, commands: cmds.map((c) => { try { return JSON.parse(c.cmd); } catch { return null; } }).filter(Boolean) });
     }
 
     if (data.action === 'claim') {

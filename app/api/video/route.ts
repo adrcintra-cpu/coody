@@ -92,6 +92,16 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     const db = database();
 
+    if (data.action === 'folder') {
+      // Pede ao worker para abrir o seletor de pasta no Mac (ou deixar de ler uma pasta).
+      const workerId = typeof data.workerId === 'string' && /^[A-Za-z0-9-]{8,80}$/.test(data.workerId) ? data.workerId : '';
+      if (!workerId) throw new Error('Worker inválido.');
+      const op = data.op === 'remove' ? 'remove' : 'pick';
+      const folderId = typeof data.folderId === 'string' ? data.folderId.slice(0, 40) : '';
+      await db.prepare('INSERT INTO video_commands (id,workerId,cmd,createdBy,createdAt) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(), workerId, JSON.stringify({ op, folderId }), user.email || '', now).run();
+      return Response.json({ ok: true });
+    }
+
     if (data.action === 'create') {
       const brandId = typeof data.brandId === 'string' ? data.brandId : '';
       await assertBrandWorkspace(request, brandId);

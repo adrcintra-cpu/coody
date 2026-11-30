@@ -117,6 +117,7 @@ export function ensureVideoTables() {
         "CREATE TABLE IF NOT EXISTS video_jobs (id TEXT PRIMARY KEY NOT NULL, workspaceId TEXT NOT NULL, brandId TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, stage TEXT NOT NULL DEFAULT '', progress INTEGER NOT NULL DEFAULT 0, request TEXT NOT NULL, analysis TEXT, plan TEXT, version INTEGER NOT NULL DEFAULT 1, rootId TEXT NOT NULL, parentId TEXT, outputs TEXT NOT NULL DEFAULT '[]', error TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 0, lockedBy TEXT, lockedAt TEXT, createdBy TEXT NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, finishedAt TEXT, sourceRef TEXT)",
       ),
       db.prepare('CREATE INDEX IF NOT EXISTS idx_video_jobs_ws ON video_jobs (workspaceId, createdAt)'),
+      db.prepare("CREATE TABLE IF NOT EXISTS video_commands (id TEXT PRIMARY KEY NOT NULL, workerId TEXT NOT NULL, cmd TEXT NOT NULL, createdBy TEXT NOT NULL DEFAULT '', createdAt TEXT NOT NULL)"),
       db.prepare('CREATE INDEX IF NOT EXISTS idx_video_jobs_status ON video_jobs (status, createdAt)'),
       db.prepare(
         "CREATE TABLE IF NOT EXISTS video_workers (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, lastSeen TEXT NOT NULL, info TEXT NOT NULL DEFAULT '{}')",

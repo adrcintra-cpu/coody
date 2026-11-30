@@ -830,20 +830,50 @@ function FolderPicker({
   setAll: (folder: string, files: string[]) => void;
 }) {
   const [open, setOpen] = useState('');
+  const [asking, setAsking] = useState('');
   if (!worker?.online)
     return <p className="text-[13.5px] text-[#737985]">As pastas do computador aparecem aqui quando o worker do OxyVideo está ligado.</p>;
   const folders = worker.folders ?? [];
+  const ask = async (op: 'pick' | 'remove', folderId = '') => {
+    setAsking(op === 'pick' ? 'Abrindo o seletor de pastas no Mac… escolha a pasta lá (pode levar até 15 s para aparecer).' : 'Removendo a pasta…');
+    try {
+      const r = await fetch('/api/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'folder', workerId: worker.id, op, folderId }) });
+      const j = (await r.json()) as { error?: string };
+      if (!r.ok) throw new Error(j.error || 'Não foi possível pedir ao worker.');
+      setTimeout(() => setAsking(''), 30000);
+    } catch (e) {
+      setAsking(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const bar = (
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      <button type="button" className="outline-btn" onClick={() => void ask('pick')}>
+        <FolderOpen size={16} /> Indicar pasta no Mac
+      </button>
+      {folders.map((f) => (
+        <span key={f.id} className="inline-flex items-center gap-1 rounded-full border border-[rgb(15_21_64/.12)] px-3 py-1 text-[13px]">
+          {f.name}
+          <button type="button" aria-label={'Deixar de ler a pasta ' + f.name} className="text-[#b4235a]" onClick={() => void ask('remove', f.id)}>
+            ×
+          </button>
+        </span>
+      ))}
+      {asking ? <span className="text-[13px] text-[#737985]">{asking}</span> : null}
+    </div>
+  );
   if (!folders.length)
     return (
-      <p className="text-[13.5px] text-[#737985]">
-        Nenhuma pasta liberada. No Mac, coloque o caminho em <code>folders</code> no arquivo <code>~/oxyvideo/worker.config.json</code>. O worker só enxerga essas pastas e nunca altera os originais.
-      </p>
+      <div>
+        {bar}
+        <p className="text-[13.5px] text-[#737985]">Nenhuma pasta liberada ainda. Clique em <b>Indicar pasta no Mac</b>: o seletor de pastas do macOS abre no seu computador e só a pasta que você escolher lá fica liberada. O worker nunca altera os originais.</p>
+      </div>
     );
   const current = folders.find((f) => f.id === open) ?? folders[0];
   const media = current.files.filter((f) => f.kind !== 'other');
   const sel = selection[current.id] ?? [];
   return (
     <div className="space-y-2">
+      {bar}
       <div className="flex flex-wrap gap-2">
         {folders.map((f) => (
           <button key={f.id} type="button" className={chip(current.id === f.id)} onClick={() => setOpen(f.id)}>
