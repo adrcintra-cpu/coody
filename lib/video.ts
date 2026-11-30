@@ -404,7 +404,17 @@ export async function elevenSpeak(voiceId: string, text: string): Promise<ArrayB
   });
   if (!r.ok) {
     const msg = await r.text().catch(() => '');
-    throw new Error(r.status === 401 ? 'A chave da ElevenLabs foi recusada.' : /quota|credits/i.test(msg) ? 'Créditos da ElevenLabs esgotados.' : 'A ElevenLabs não gerou a narração (' + r.status + ').');
+    let detail = '';
+    try {
+      const d = JSON.parse(msg) as { detail?: { status?: string; message?: string } | string };
+      detail = typeof d.detail === 'string' ? d.detail : [d.detail?.status, d.detail?.message].filter(Boolean).join(': ');
+    } catch {
+      detail = msg.slice(0, 200);
+    }
+    if (/missing_permissions/i.test(detail)) throw new Error('A chave não tem permissão de Text to Speech (marque "Acesso" na chave).');
+    if (/unusual_activity|free tier|free_users/i.test(detail)) throw new Error('A ElevenLabs bloqueou o plano gratuito para uso pela API (atividade incomum). É preciso um plano pago. ' + detail);
+    if (/quota|credits|limit/i.test(detail)) throw new Error('Créditos ou limite da chave da ElevenLabs esgotados. ' + detail);
+    throw new Error('A ElevenLabs recusou a narração (' + r.status + ')' + (detail ? ': ' + detail : '.'));
   }
   return r.arrayBuffer();
 }
