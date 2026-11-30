@@ -3556,3 +3556,11 @@ html.dark .library-select-bar .outline-btn.danger { color: #ff8a8a !important; b
 .asset-card .asset-pick { position: absolute; top: 12px; left: 12px; z-index: 5; width: 34px; height: 34px; border-radius: 10px; background: #fff; display: grid; place-items: center; box-shadow: 0 4px 12px rgb(15 21 64 / .2); cursor: pointer; }
 .asset-card .asset-pick input { width: 20px; height: 20px; accent-color: #4700ff; cursor: pointer; }
 .asset-card.picked { outline: 3px solid #4700ff; outline-offset: -3px; }
+.asset-viewer { position: fixed; inset: 0; z-index: 200; background: rgb(8 10 20 / .78); display: grid; place-items: center; padding: 24px; }
+.asset-viewer-box { width: min(1100px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 24px; background: #fff; }
+.asset-viewer-head { display: flex; align-items: center; gap: 10px; }
+.asset-viewer-head strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #14171f; }
+.asset-viewer-box img, .asset-viewer-box video { max-width: 100%; max-height: calc(100vh - 140px); object-fit: contain; border-radius: 14px; align-self: center; background: #f1f0f7; }
+.asset-viewer-box iframe { width: 100%; height: calc(100vh - 140px); border: 0; border-radius: 14px; }
+html.dark .asset-viewer-box { background: #1b1f2a !important; }
+html.dark .asset-viewer-head strong { color: #f4f5f8 !important; }

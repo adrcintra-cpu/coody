@@ -67,6 +67,26 @@ export function LibraryView({
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
+  const [viewing, setViewing] = useState<{ name: string; url: string; mime: string } | null>(null);
+  const openAsset = async (a: { name: string; url: string; mime: string }) => {
+    if (/^(image|video|audio)\//.test(a.mime)) return setViewing(a);
+    // PDF e outros: baixa com o login desta tela e abre a cópia
+    try {
+      const r = await fetch(a.url);
+      if (!r.ok) throw new Error();
+      const href = URL.createObjectURL(await r.blob());
+      if (a.mime === 'application/pdf') setViewing({ ...a, url: href });
+      else {
+        const link = document.createElement('a');
+        link.href = href;
+        link.download = a.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(href), 60000);
+      }
+    } catch {
+      setViewing(null);
+    }
+  };
   // O resultado da exclusão aparece no topo da lista: rola até ele (senão, com a lista rolada, parecia que nada acontecia).
   const removalBox = useRef<HTMLDivElement>(null);
   const [removing, setRemoving] = useState(false);
@@ -348,9 +368,12 @@ export function LibraryView({
               )}
               <a
                 href={a.url}
-                target="_blank"
-                rel="noreferrer"
                 className="asset-preview"
+                onClick={(e) => {
+                  // Abrir em nova aba perde o login (o OxyStudio roda dentro do Hub): mostra aqui mesmo.
+                  e.preventDefault();
+                  void openAsset(a);
+                }}
               >
                 {a.mime.startsWith('image/') ? (
                   <Image
@@ -462,6 +485,31 @@ export function LibraryView({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {viewing && (
+        <div className="asset-viewer" role="dialog" aria-modal="true" aria-label={viewing.name} onClick={() => setViewing(null)}>
+          <div className="asset-viewer-box" onClick={(e) => e.stopPropagation()}>
+            <div className="asset-viewer-head">
+              <strong>{viewing.name}</strong>
+              <a className="outline-btn" href={viewing.url} download={viewing.name}>
+                Baixar
+              </a>
+              <button className="outline-btn" onClick={() => setViewing(null)}>
+                Fechar
+              </button>
+            </div>
+            {viewing.mime.startsWith('image/') ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={viewing.url} alt={viewing.name} />
+            ) : viewing.mime.startsWith('video/') ? (
+              <video src={viewing.url} controls autoPlay playsInline />
+            ) : viewing.mime.startsWith('audio/') ? (
+              <audio src={viewing.url} controls autoPlay />
+            ) : (
+              <iframe src={viewing.url} title={viewing.name} />
+            )}
+          </div>
+        </div>
+      )}
       {editor && (
         <AssetEditor
           initialCategory={category === 'all' ? 'material' : category}
