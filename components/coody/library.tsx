@@ -294,7 +294,7 @@ export function LibraryView({
         </div>
       )}
       {canEdit && items.length > 0 && (
-        <div className="library-select-bar">
+        <div className={'library-select-bar' + (picking ? ' is-picking' : '')}>
           {picking ? (
             <>
               <span>{picked.length} selecionado(s)</span>
@@ -324,8 +324,8 @@ export function LibraryView({
               </button>
             </>
           ) : (
-            <button className="text-btn" onClick={() => setPicking(true)}>
-              Selecionar arquivos para excluir
+            <button className="outline-btn" onClick={() => setPicking(true)}>
+              <Trash2 size={15} /> Selecionar vários para excluir
             </button>
           )}
         </div>

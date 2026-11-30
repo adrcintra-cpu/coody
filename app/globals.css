@@ -3548,3 +3548,11 @@ html.dark .brand-card small { color: rgb(255 255 255 / .6) !important; }
 .notice .outline-btn { color: #14171f !important; background: #fff !important; border: 1px solid rgb(15 21 64 / .18) !important; }
 .notice .outline-btn.danger { color: #b42318 !important; border-color: rgb(180 35 24 / .35) !important; }
 .notice .text-btn { color: #4700ff !important; font-weight: 600; }
+/* Biblioteca: seleção em massa visível e fixa no topo enquanto seleciona */
+.library-select-bar.is-picking { position: sticky; top: 72px; z-index: 30; padding: 10px 14px; border-radius: 16px; background: rgb(255 255 255 / .92); box-shadow: 0 10px 30px rgb(15 21 64 / .15); backdrop-filter: blur(12px); }
+.library-select-bar.is-picking > span { font-weight: 700; }
+html.dark .library-select-bar.is-picking { background: rgb(27 31 42 / .95) !important; box-shadow: 0 10px 30px rgb(0 0 0 / .45) !important; }
+html.dark .library-select-bar .outline-btn.danger { color: #ff8a8a !important; border-color: rgb(255 138 138 / .4) !important; }
+.asset-card .asset-pick { position: absolute; top: 12px; left: 12px; z-index: 5; width: 34px; height: 34px; border-radius: 10px; background: #fff; display: grid; place-items: center; box-shadow: 0 4px 12px rgb(15 21 64 / .2); cursor: pointer; }
+.asset-card .asset-pick input { width: 20px; height: 20px; accent-color: #4700ff; cursor: pointer; }
+.asset-card.picked { outline: 3px solid #4700ff; outline-offset: -3px; }
