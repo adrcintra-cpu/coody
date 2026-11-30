@@ -407,6 +407,8 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
   const [deck, setDeck] = useState(initial);
   const [saved, setSaved] = useState(JSON.stringify(initial));
   const [current, setCurrent] = useState(0);
+  const latestDeck = useRef(initial);
+  latestDeck.current = deck;
   const [busy, setBusy] = useState<'' | 'save' | 'ai' | 'img' | 'pdf' | 'del'>('');
   const [instruction, setInstruction] = useState('');
   const [imgPrompt, setImgPrompt] = useState('');
@@ -434,7 +436,8 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
         const x = next.slides[i];
         const url = await fetchImage(x.imagePrompt || `Fotografia do universo de ${base.clientName || 'o cliente'}${base.clientSegment ? ' (' + base.clientSegment + ')' : ''} ligada a: ${x.title}. ${x.subtitle}`);
         next = { ...next, slides: next.slides.map((x, j) => (j === i ? { ...x, image: url } : x)) };
-        setDeck(next);
+        // Só põe a foto na lâmina: o que a pessoa digitou enquanto isso continua.
+        setDeck((d) => ({ ...d, slides: d.slides.map((x, j) => (j === i && !x.image ? { ...x, image: url } : x)) }));
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
         break;
@@ -442,8 +445,9 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
     }
     setAutoMsg('');
     try {
-      const { deck: d } = await api<{ deck: Deck }>({ method: 'PUT', body: JSON.stringify({ deck: next }) });
-      setDeck(d);
+      const latest = latestDeck.current;
+      const { deck: d } = await api<{ deck: Deck }>({ method: 'PUT', body: JSON.stringify({ deck: latest }) });
+      if (latestDeck.current === latest) setDeck(d);
       setSaved(JSON.stringify(d));
     } catch {
       /* fica para o Salvar */
