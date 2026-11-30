@@ -68,7 +68,7 @@ export type VideoRequest = {
 export const GLASS_ICONS = ['clock', 'gear', 'network', 'chart', 'bolt', 'rocket', 'chat', 'check', 'target', 'cloud', 'shield', 'sparkles', 'chaos', 'orbit', 'flow', 'agents', 'funnel', 'integration', 'dashboard', 'burst', 'none'] as const;
 export type GlassIcon = (typeof GLASS_ICONS)[number];
 export type Scene = {
-  kind: 'clip' | 'image' | 'title' | 'glass3d' | 'logo' | 'end';
+  kind: 'clip' | 'image' | 'title' | 'glass3d' | 'logo' | 'end' | 'kinetic' | 'split' | 'stat';
   icon: GlassIcon;
   sourceId: string | null;
   start: number;
@@ -225,7 +225,7 @@ export const planSchema = {
         additionalProperties: false,
         required: ['kind', 'icon', 'voice', 'sourceId', 'start', 'duration', 'headline', 'text', 'layout', 'transition', 'motion', 'background', 'muted'],
         properties: {
-          kind: { type: 'string', enum: ['clip', 'image', 'title', 'glass3d', 'logo', 'end'] },
+          kind: { type: 'string', enum: ['clip', 'image', 'title', 'glass3d', 'logo', 'end', 'kinetic', 'split', 'stat'] },
           icon: { type: 'string', enum: [...GLASS_ICONS] },
           voice: { type: 'string' },
           sourceId: { anyOf: [{ type: 'string' }, { type: 'null' }] },
@@ -255,8 +255,10 @@ export function cleanPlan(raw: unknown, sources: SourceInfo[], maxSeconds: numbe
   let total = 0;
   for (const r of Array.isArray(p.scenes) ? p.scenes.slice(0, 60) : []) {
     const s = (r ?? {}) as Record<string, unknown>;
-    const kind = (['clip', 'image', 'title', 'glass3d', 'logo', 'end'] as const).find((k) => k === s.kind);
+    let kind = (['clip', 'image', 'title', 'glass3d', 'logo', 'end', 'kinetic', 'split', 'stat'] as const).find((k) => k === s.kind);
     if (!kind) continue;
+    // Tela dividida precisa de foto ou vídeo de verdade; sem arquivo vira tipografia cinética.
+    if (kind === 'split' && !(typeof s.sourceId === 'string' && byId.get(s.sourceId) && ['image', 'video'].includes(byId.get(s.sourceId)!.kind))) kind = 'kinetic';
     const src = typeof s.sourceId === 'string' ? byId.get(s.sourceId) : undefined;
     let start = num(s.start, 0, 36000, 0);
     let duration = num(s.duration, 0.4, 120, 3);
@@ -273,8 +275,8 @@ export function cleanPlan(raw: unknown, sources: SourceInfo[], maxSeconds: numbe
     scenes.push({
       kind,
       icon: GLASS_ICONS.find((v) => v === s.icon) ?? (kind === 'glass3d' ? 'sparkles' : 'none'),
-      sourceId: kind === 'clip' || kind === 'image' ? src!.id : null,
-      start: kind === 'clip' ? Math.round(start * 100) / 100 : 0,
+      sourceId: kind === 'clip' || kind === 'image' || kind === 'split' ? src!.id : null,
+      start: kind === 'clip' || (kind === 'split' && src?.kind === 'video') ? Math.round(Math.min(start, Math.max(0, (src?.duration || 0) - duration)) * 100) / 100 : 0,
       duration: Math.round(duration * 100) / 100,
       headline: str(s.headline, 90),
       text: str(s.text, 220),
