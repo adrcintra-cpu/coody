@@ -984,7 +984,8 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
   const second = byRole('Secundária') || pal[1]?.hex || '#2563eb';
   const accent = byRole('Destaque') || byRole('Apoio') || pal[2]?.hex || '#22d3ee';
   const deep = notBlack(byRole('Texto')) || notBlack(byRole('Fundo')) || '#140a4f';
-  const series = [primary, second, accent, '#7c3aed', '#10b981'];
+  // Só cores que aparecem sobre branco (um 'Destaque' claro sumia nos círculos das etapas).
+  const series = [primary, second, accent, '#7c3aed', '#10b981', '#2563eb'].filter((c, k, a) => contrast(c, '#ffffff') >= 2.2 && a.indexOf(c) === k);
   const onP = contrast('#ffffff', primary) >= 3 ? '#ffffff' : deep;
 
   const box = useRef<HTMLDivElement>(null);
@@ -1059,7 +1060,7 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
     <div ref={box} className="bb-pages">
       {deck.slides.map((s, i) => {
         const items = s.bullets.filter(Boolean);
-        const tag = <Chip solid>{deck.line}</Chip>;
+        const tag = <Chip solid>{deck.line === ALL_LINES ? 'Hub completo' : deck.line}</Chip>;
         if (s.kind === 'capa') {
           const cl = pickClient(deep);
           return (
@@ -1124,8 +1125,8 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
                   <h2 style={{ ...H, fontSize: fit(s.title, 54, 42) }}>{s.title}</h2>
                   {s.subtitle ? <p>{s.subtitle}</p> : null}
                 </Dark>
-                <div className={'ed-grid' + (steps ? ' ed-steps' : '')} style={{ gridTemplateColumns: `repeat(${steps ? Math.max(1, many.length) : many.length > 4 ? 3 : 2}, 1fr)` }}>
-                  {steps ? <div className="ed-steps-line" style={{ background: `linear-gradient(90deg, ${primary}, ${second}, ${accent})` }} /> : null}
+                <div className={'ed-grid' + (steps ? ' ed-steps' : '')} style={{ gridTemplateColumns: `repeat(${many.length > 4 ? 3 : many.length > 2 && !steps ? 2 : Math.max(1, many.length)}, 1fr)` }}>
+                  {steps && many.length <= 4 ? <div className="ed-steps-line" style={{ background: `linear-gradient(90deg, ${primary}, ${second}, ${accent})` }} /> : null}
                   {many.map((b, k) => {
                     const [n, t] = split(b);
                     const c = series[k % series.length];
@@ -1134,7 +1135,7 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
                         <span className="ed-ico" style={{ background: steps ? c : `${c}1f`, color: steps ? '#fff' : c }}>
                           {steps ? String(k + 1).padStart(2, '0') : <Ico name={s.icons[k]} size={24} color={c} />}
                         </span>
-                        <strong style={{ ...H, fontWeight: 200, fontSize: steps && many.length > 4 ? 24 : 30 }}>{t ? n : b}</strong>
+                        <strong style={{ ...H, fontWeight: 200, fontSize: many.length > 4 ? 26 : 30 }}>{t ? n : b}</strong>
                         {t ? <p>{t}</p> : null}
                         <i className="ed-card-bar" style={{ background: c }} />
                       </div>

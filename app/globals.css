@@ -3365,3 +3365,5 @@ html.dark .ed-page h1, html.dark .ed-page h2, html.dark .ed-page strong { color:
 .ed-bar-track { display: block; height: 6px; border-radius: 6px; background: rgb(255 255 255 / .12); overflow: hidden; }
 .ed-bar-track b { display: block; height: 100%; border-radius: 6px; }
 .ed-rule { display: block; width: 120px; height: 4px; border-radius: 4px; }
+.ed-card strong { overflow-wrap: anywhere; hyphens: auto; }
+.ed-steps { grid-auto-rows: 1fr; align-content: stretch; }
