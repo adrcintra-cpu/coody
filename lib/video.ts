@@ -373,13 +373,22 @@ export const MAX_ATTEMPTS = 3;
 /** ElevenLabs (narração): chave só no servidor, em ELEVENLABS_API_KEY. */
 export const elevenKey = () => cfg().ELEVENLABS_API_KEY ?? '';
 export const ELEVEN_MODEL = () => cfg().ELEVENLABS_MODEL || 'eleven_multilingual_v2';
+const PRESET_VOICES = [
+  { id: '21m00Tcm4TlvDq8ikWAM', name: 'Rachel', labels: 'feminina · calma' },
+  { id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah', labels: 'feminina · suave' },
+  { id: 'AZnzlk1XvdvUeBnXmlld', name: 'Domi', labels: 'feminina · forte' },
+  { id: 'pNInz6obpgDQGcFmaJgB', name: 'Adam', labels: 'masculina · grave' },
+  { id: 'ErXwobaYiN019PkySvjV', name: 'Antoni', labels: 'masculina · equilibrada' },
+  { id: 'TxGEqnHWrfWFTfGW9XjX', name: 'Josh', labels: 'masculina · jovem' },
+];
 export async function elevenVoices(): Promise<{ id: string; name: string; labels: string }[]> {
   const key = elevenKey();
   if (!key) return [];
   const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': key } });
   if (!r.ok) {
     const body = await r.text().catch(() => '');
-    if (/missing_permissions|voices_read/i.test(body)) throw new Error('A chave da ElevenLabs não tem permissão de ler as Vozes (libere "Vozes: Ler" na chave).');
+    // Chave restrita sem leitura de vozes: oferece as vozes prontas da ElevenLabs (falam português no modelo multilíngue).
+    if (/missing_permissions|voices_read/i.test(body)) return PRESET_VOICES;
     throw new Error(r.status === 401 ? 'A chave da ElevenLabs foi recusada (confira se foi colada inteira, sem espaços).' : 'A ElevenLabs não respondeu (' + r.status + ').');
   }
   const j = (await r.json()) as { voices?: { voice_id: string; name: string; labels?: Record<string, string> }[] };
