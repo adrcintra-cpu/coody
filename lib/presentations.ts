@@ -637,6 +637,8 @@ export type DeckLook = (typeof DECK_LOOKS)[number];
 export type Deck = {
   id: string;
   look: DeckLook;
+  /** Referências de estilo (ids de imagens da biblioteca da marca que apresenta) para as imagens da IA. */
+  references: string[];
   title: string;
   line: string;
   clientBrandId: string;
@@ -716,6 +718,7 @@ export function parseDeck(raw: unknown, base: Pick<Deck, 'id' | 'createdAt' | 'c
   return {
     id: base.id,
     look: (DECK_LOOKS as readonly string[]).includes(String(d.look)) ? (d.look as DeckLook) : 'classico',
+    references: list(d.references, 6, 40),
     title: clip(d.title, 160) || 'Apresentação',
     line: clip(d.line, 80),
     clientBrandId: clip(d.clientBrandId, 80),

@@ -469,6 +469,55 @@ export async function POST(request: Request) {
       return Response.json({ url: asset.url, assetId: asset.id });
     }
 
+    if (data.action === 'image' && Array.isArray(data.referenceIds) && data.referenceIds.length) {
+      // Imagem de apresentação guiada por referências de estilo escolhidas pela pessoa (da biblioteca da marca).
+      const prompt = str(data.prompt, 1200);
+      if (!prompt) throw new Error('Descreva a imagem.');
+      const ids = [...new Set(data.referenceIds.filter((x: unknown): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/.test(x)))].slice(0, 6);
+      const files: File[] = [];
+      for (const id of ids) {
+        const row = await database()
+          .prepare("SELECT id, name, mime, url FROM brand_assets WHERE id=? AND brandId=? AND mime IN ('image/png','image/jpeg','image/webp')")
+          .bind(id, brand.id)
+          .first<{ id: string; name: string; mime: string; url: string }>();
+        if (!row) continue;
+        const fileId = /^\/api\/assets\/([A-Za-z0-9-]+)$/.exec(row.url || '')?.[1] || row.id;
+        const object = await bucket().get('brands/' + brand.id + '/' + fileId);
+        if (!object) continue;
+        files.push(new File([await object.arrayBuffer()], (row.name.replace(/[^\w.-]+/g, '_').slice(0, 50) || 'ref') + '.png', { type: row.mime }));
+      }
+      if (files.length) {
+        const form = new FormData();
+        form.append('model', EDIT_MODEL);
+        form.append('n', '1');
+        form.append('size', '1536x1024');
+        form.append('quality', 'medium');
+        form.append('output_format', 'png');
+        form.append(
+          'prompt',
+          'Crie uma imagem horizontal NOVA para uma lâmina de apresentação 16:9 da marca ' + brand.name + ' (' + brand.segment + '). ' +
+            'As imagens enviadas são REFERÊNCIAS DE ESTILO: siga a linguagem visual delas (luz, paleta, tratamento, tipo de objeto ou foto, composição), sem copiar o conteúdo. ' +
+            'NÃO escreva nenhum texto, número, logotipo ou marca d’água. Deixe uma área calma para o texto. Paleta da marca: ' + (brand.colors || 'livre') + '. Cena: ' + prompt,
+        );
+        for (const f of files) form.append('image[]', f);
+        const result = await openaiRequest(apiKey(), 'images/edits', form);
+        const encoded = (result.data as { b64_json?: string }[] | undefined)?.[0]?.b64_json;
+        if (!encoded || encoded.length > 28 * 1024 * 1024) throw new OpenAIError('A OpenAI devolveu uma imagem vazia ou muito grande.');
+        const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+        const file = new File([bytes], 'apresentacao-ref-ia.png', { type: 'image/png' });
+        await validateUpload(file);
+        const asset = assetRecord(file, brand.id, {
+          name: ('Apresentação · imagem com referências · ' + prompt).slice(0, 200),
+          category: 'visual_reference',
+          description: prompt,
+          aiNotes: 'Imagem gerada com OpenAI a partir de referências de estilo escolhidas. Revisão humana necessária.',
+        });
+        await bucket().put('brands/' + brand.id + '/' + asset.id, bytes, { httpMetadata: { contentType: 'image/png' } });
+        await insert('brand_assets', asset).run();
+        return Response.json({ url: asset.url, assetId: asset.id });
+      }
+    }
+
     if (data.action === 'image') {
       const prompt = str(data.prompt, 1200);
       if (!prompt) throw new Error('Descreva a imagem.');

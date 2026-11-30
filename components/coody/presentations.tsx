@@ -422,7 +422,7 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
     const r = await fetch('/api/openai/studio', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'image', brandId: presenter.id, prompt: prompt + (LOOK_IMAGE[latestDeck.current.look] || ''), orientation: 'landscape' }),
+      body: JSON.stringify({ action: 'image', brandId: presenter.id, prompt: prompt + (latestDeck.current.references?.length ? '' : LOOK_IMAGE[latestDeck.current.look] || ''), orientation: 'landscape', referenceIds: latestDeck.current.references || [] }),
     });
     const j = (await r.json()) as { url?: string; error?: string };
     if (!r.ok || !j.url) throw new Error(j.error || 'Não consegui gerar a imagem.');
@@ -557,6 +557,60 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
     () => state.assets.filter((a) => (a.brandId === presenter.id || a.brandId === deck.clientBrandId) && /^image\/(png|jpe?g|webp)/.test(a.mime) && a.category !== 'logo').slice(0, 40),
     [state.assets, presenter.id, deck.clientBrandId],
   );
+  // Referências de estilo: imagens da marca que apresenta (a IA de imagem só lê a biblioteca dessa marca).
+  const refPool = useMemo(() => state.assets.filter((a) => a.brandId === presenter.id && /^image\/(png|jpe?g|webp)/.test(a.mime) && a.category !== 'logo' && a.category !== 'font').slice(0, 60), [state.assets, presenter.id]);
+  const refs = deck.references || [];
+  const [refsOpen, setRefsOpen] = useState(false);
+  const refInput = useRef<HTMLInputElement>(null);
+  const toggleRef = (id: string) => setDeck((d) => ({ ...d, references: (d.references || []).includes(id) ? d.references.filter((x) => x !== id) : [...(d.references || []), id].slice(0, 6) }));
+  const uploadRef = async (f: File) => {
+    setBusy('img');
+    setError('');
+    try {
+      const form = new FormData();
+      form.append('brandId', presenter.id);
+      form.append('file', f);
+      form.append('category', 'visual_reference');
+      form.append('name', ('Referência de apresentação · ' + f.name).slice(0, 200));
+      const r = await fetch('/api/assets', { method: 'POST', body: form });
+      const j = (await r.json()) as { id?: string; error?: string };
+      if (!r.ok || !j.id) throw new Error(j.error || 'Falha no envio da referência.');
+      setDeck((d) => ({ ...d, references: [j.id!, ...(d.references || [])].slice(0, 6) }));
+      await reload().catch(() => undefined);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy('');
+    }
+  };
+  // Inserir lâmina depois da atual: em branco ou já escrita pela IA a partir de uma descrição.
+  const [newKind, setNewKind] = useState<SlideKind>('texto');
+  const [newAbout, setNewAbout] = useState('');
+  const [insertMsg, setInsertMsg] = useState('');
+  const insertSlide = async () => {
+    const at = current + 1;
+    const blankSlide: DeckSlide = { kind: newKind, title: 'Nova lâmina', subtitle: '', bullets: [], icons: [], notes: '', image: '', imagePrompt: '' };
+    const withBlank = { ...deck, slides: [...deck.slides.slice(0, at), blankSlide, ...deck.slides.slice(at)] };
+    setDeck(withBlank);
+    setCurrent(at);
+    showSlide(at);
+    if (!newAbout.trim()) {
+      setInsertMsg(`Lâmina ${at + 1} inserida. Preencha os campos abaixo.`);
+      return;
+    }
+    setBusy('ai');
+    setInsertMsg('Escrevendo a lâmina com IA…');
+    try {
+      const { slide } = await api<{ slide: DeckSlide }>({ method: 'POST', body: JSON.stringify({ action: 'slide', deck: withBlank, index: at, instruction: `Crie esta lâmina do tipo "${newKind}" (mantenha esse tipo) sobre: ${newAbout.trim()}` }) });
+      setDeck((d) => ({ ...d, slides: d.slides.map((x, j) => (j === at ? { ...slide, kind: slide.kind || newKind } : x)) }));
+      setNewAbout('');
+      setInsertMsg(`Lâmina ${at + 1} criada. Confira e clique em Salvar.`);
+    } catch (e) {
+      setInsertMsg('Não deu certo: ' + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusy('');
+    }
+  };
 
   // A lâmina editada no painel acompanha a que está no meio da tela (senão o ajuste ia para a lâmina 1, fora de vista).
   const stage = useRef<HTMLDivElement>(null);
@@ -635,6 +689,43 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
           <LoaderCircle size={14} className="animate-spin" /> {autoMsg}
         </p>
       ) : null}
+      <section className="pres-refs">
+        <div className="pres-refs-head">
+          <strong>Referências de estilo</strong>
+          <span className="muted">{refs.length ? `${refs.length} de 6 · as imagens da IA seguem essa linguagem` : 'Opcional: escolha ou envie imagens para a IA seguir o estilo'}</span>
+          {canEdit && (
+            <>
+              <button className="outline-btn" onClick={() => setRefsOpen((x) => !x)}>
+                <ImagePlus size={16} /> {refsOpen ? 'Fechar' : 'Escolher'}
+              </button>
+              <button className="outline-btn" disabled={busy === 'img'} onClick={() => refInput.current?.click()}>
+                <Plus size={16} /> Enviar
+              </button>
+              <input ref={refInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadRef(f); }} />
+            </>
+          )}
+        </div>
+        {refs.length ? (
+          <div className="pres-thumbs pres-refs-on">
+            {refs.map((id) => {
+              const a = state.assets.find((x) => x.id === id);
+              return a ? <img key={id} src={a.url} alt={a.name} title="Remover" className="on" onClick={() => canEdit && toggleRef(id)} /> : null;
+            })}
+          </div>
+        ) : null}
+        {refsOpen ? (
+          refPool.length ? (
+            <div className="pres-thumbs">
+              {refPool.map((a) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={a.id} src={a.url} alt={a.name} title={a.name} loading="lazy" className={refs.includes(a.id) ? 'on' : ''} onClick={() => toggleRef(a.id)} />
+              ))}
+            </div>
+          ) : (
+            <p className="muted">A marca {presenter.name} ainda não tem imagens. Use Enviar.</p>
+          )
+        ) : null}
+      </section>
       <div className="pres-work">
         <div className="pres-stage" ref={stage}>
           <Preview deck={preview} kb={kb} presenter={presenter} state={state} current={current} onPick={setCurrent} />
@@ -680,6 +771,23 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
                   {aiMsg ? <p role="status" className={aiMsg.startsWith('Não') ? 'kit-warn' : 'muted'}>{aiMsg}</p> : null}
                 </div>
               </>
+            )}
+            {canEdit && (
+              <div className="pres-ai pres-insert">
+                <span>Inserir lâmina depois desta</span>
+                <select value={newKind} onChange={(e) => setNewKind(e.target.value as SlideKind)}>
+                  {SLIDE_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+                <textarea rows={2} value={newAbout} onChange={(e) => setNewAbout(e.target.value)} placeholder="Sobre o quê (opcional). Ex.: cases de clínicas; cronograma de 3 meses. Em branco, entra vazia." maxLength={500} />
+                <button className="outline-btn" disabled={!!busy} onClick={() => void insertSlide()}>
+                  {busy === 'ai' && insertMsg.startsWith('Escrevendo') ? <LoaderCircle size={16} className="animate-spin" /> : <Plus size={16} />} {newAbout.trim() ? 'Inserir com IA' : 'Inserir em branco'}
+                </button>
+                {insertMsg ? <p role="status" className={insertMsg.startsWith('Não') ? 'kit-warn' : 'muted'}>{insertMsg}</p> : null}
+              </div>
             )}
             <label className="pres-field">
               <span>Tipo</span>

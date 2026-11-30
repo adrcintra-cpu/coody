@@ -3479,3 +3479,10 @@ html.dark .ed-page h1, html.dark .ed-page h2, html.dark .ed-page strong { color:
 .im-compare-title { grid-column: 1 / -1; grid-row: 1; }
 .im-compare > div:not(.im-compare-title) { grid-row: 2; border-radius: 32px; padding: 36px; display: flex; flex-direction: column; gap: 14px; background: rgb(255 255 255 / .07); border: 1px solid rgb(255 255 255 / .14); }
 .im-compare p { border-top: 1px solid rgb(255 255 255 / .18); padding-top: 12px; font-size: 18px; }
+.pres-refs { display: grid; gap: 10px; padding: 14px 16px; border-radius: 22px; border: 1px solid rgb(20 23 31 / .08); background: rgb(255 255 255 / .55); margin-bottom: 14px; }
+.pres-refs-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pres-refs-head strong { font-size: 15px; }
+.pres-refs-head .muted { flex: 1; min-width: 200px; font-size: 13px; }
+.pres-refs-on img { outline: 2px solid #4700ff; }
+.pres-insert select, .pres-insert textarea { width: 100%; }
+html.dark .pres-refs { background: rgb(255 255 255 / .05) !important; border-color: rgb(255 255 255 / .1) !important; }
