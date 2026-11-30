@@ -1,5 +1,5 @@
 'use client';
-import { BrandPicker, setActiveClient, useActiveClient } from './client-picker';
+import { BrandCard, BrandPicker, setActiveClient, useActiveClient } from './client-picker';
 import { BRAND_FONT_FAMILY, fontFaceWeight, fontMeta, parsePalette } from '@/lib/brand-kit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -119,14 +119,8 @@ async function renderPng(s: Slide, base: EnvBase, index: number, total: number) 
 
 export function Create({ state, act, reload }: { state: State; act: Action; reload: () => Promise<void> }) {
   const brands = state.brands;
-  const [brandId, setBrandId] = useState(() => {
-    try {
-      const saved = localStorage.getItem('oc.create.brand') || '';
-      return brands.some((b) => b.id === saved) ? saved : brands[0]?.id || '';
-    } catch {
-      return brands[0]?.id || '';
-    }
-  });
+  // Ao abrir o Criar, a pessoa escolhe a marca (não começa numa marca qualquer).
+  const [brandId, setBrandId] = useState('');
   useActiveClient((id) => brands.some((b) => b.id === id) && setBrandId(id));
   const brand = brands.find((b) => b.id === brandId);
   const palette = useMemo(() => brandColors(brand), [brand]);
@@ -214,7 +208,7 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
   }, [chat, thinking]);
   useEffect(() => {
     try {
-      localStorage.setItem('oc.create.brand', brandId);
+      if (brandId) localStorage.setItem('oc.create.brand', brandId);
     } catch {
       /* ignora */
     }
@@ -846,6 +840,28 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
     </div>
   );
 
+
+  if (!brandId)
+    return (
+      <div className="create-page">
+        <div className="page-heading">
+          <div>
+            <p className="eyebrow">OxyStudio</p>
+            <h1>Criar</h1>
+            <p>Escolha a marca para começar a peça.</p>
+          </div>
+        </div>
+        {brands.length ? (
+          <div className="brand-grid">
+            {brands.map((b) => (
+              <BrandCard key={b.id} state={state} id={b.id} name={b.name} segment={b.segment} onPick={() => (setBrandId(b.id), setActiveClient(b.id))} />
+            ))}
+          </div>
+        ) : (
+          <div className="panel">Cadastre uma marca em Marcas para começar.</div>
+        )}
+      </div>
+    );
 
   return (
     <div className="create-page">

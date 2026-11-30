@@ -116,3 +116,16 @@ export function BrandPicker({ state, value, onChange, label = 'Escolha o cliente
     </div>
   );
 }
+
+/** Cartão de marca (logo grande + nome) para a tela de escolha. */
+export function BrandCard({ state, id, name, segment, onPick }: { state: State; id: string; name: string; segment?: string; onPick: () => void }) {
+  const logos = state.assets.filter((a) => a.brandId === id && a.category === 'logo' && /^image\//.test(a.mime));
+  const url = (logos.find((l) => /^Versão: (Principal|Positiva|Horizontal)/.test(l.description || '')) || logos.find((l) => !/^Versão: Negativa/.test(l.description || '')) || logos[0])?.url;
+  return (
+    <button type="button" className="brand-card" onClick={onPick}>
+      <span className="brand-card-logo">{url ? <img src={url} alt="" /> : <b>{name.slice(0, 1).toUpperCase()}</b>}</span>
+      <strong>{name}</strong>
+      {segment ? <small>{segment}</small> : null}
+    </button>
+  );
+}
