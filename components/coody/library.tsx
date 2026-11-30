@@ -2,7 +2,7 @@
 import { assetLimitMB } from '@/lib/upload-limits';
 import { can } from '@/lib/permissions';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Upload,
   Folder,
@@ -67,6 +67,8 @@ export function LibraryView({
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
+  // O resultado da exclusão aparece no topo da lista: rola até ele (senão, com a lista rolada, parecia que nada acontecia).
+  const removalBox = useRef<HTMLDivElement>(null);
   const [removing, setRemoving] = useState(false);
   const [removal, setRemoval] = useState<{
     removed: string[];
@@ -90,11 +92,13 @@ export function LibraryView({
       };
       if (!r.ok) throw new Error(d.error || 'Não foi possível excluir.');
       setRemoval({ removed: d.removed || [], kept: d.kept || [] });
+      requestAnimationFrame(() => removalBox.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
       setPicked([]);
       setPicking(false);
       await reload();
     } catch (e) {
       setRemoval({ removed: [], kept: [], error: (e as Error).message });
+      requestAnimationFrame(() => removalBox.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
     } finally {
       setRemoving(false);
       setConfirmIds(null);
@@ -231,7 +235,7 @@ export function LibraryView({
         </p>
       )}
       {removal && (
-        <div className={'notice' + (removal.error || removal.kept.length ? ' error' : '')} role="status">
+        <div ref={removalBox} className={'notice' + (removal.error || removal.kept.length ? ' error' : '')} role="status">
           {removal.error ? (
             <p>{removal.error}</p>
           ) : (
