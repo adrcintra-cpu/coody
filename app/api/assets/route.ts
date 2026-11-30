@@ -88,7 +88,12 @@ export async function DELETE(request: Request) {
         .prepare('SELECT a.id,a.brandId,a.name,a.url FROM brand_assets a JOIN brands b ON b.id=a.brandId WHERE a.id=? AND b.workspaceId=?')
         .bind(id, workspace.id)
         .first<{ id: string; brandId: string; name: string; url: string }>();
-      if (!asset) continue;
+      if (!asset) {
+        // Antes era ignorado em silêncio e a tela não dizia nada. Agora explica.
+        const other = await db.prepare('SELECT a.name FROM brand_assets a WHERE a.id=?').bind(id).first<{ name: string }>();
+        kept.push({ name: other?.name || 'Arquivo', reason: other ? 'pertence a uma marca de outro workspace (troque o workspace no topo para excluí-lo)' : 'já não existe mais na biblioteca (atualize a página)' });
+        continue;
+      }
       const ownsFile = asset.url === '/api/assets/' + asset.id;
       if (!ownsFile) {
         await db.prepare('DELETE FROM brand_assets WHERE id=?').bind(asset.id).run();

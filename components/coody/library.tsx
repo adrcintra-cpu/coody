@@ -240,6 +240,7 @@ export function LibraryView({
             <p>{removal.error}</p>
           ) : (
             <>
+              {!removal.removed.length && !removal.kept.length ? <p>Nenhum arquivo foi excluído. Atualize a página e tente de novo.</p> : null}
               {!!removal.removed.length && (
                 <p>
                   {removal.removed.length === 1
@@ -250,7 +251,7 @@ export function LibraryView({
               {removal.kept.map((k) => (
                 <div key={k.name} className="space-y-2">
                   <p>
-                    <strong>{k.name}</strong> não foi excluído: {k.reason}. É a arte dessa peça.
+                    <strong>{k.name}</strong> não foi excluído: {k.reason}.{k.pieces?.length ? ' É a arte dessa peça.' : ''}
                   </p>
                   {k.pieces?.length && k.id ? (
                     <div className="flex flex-wrap gap-2">
