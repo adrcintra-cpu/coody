@@ -1,3 +1,4 @@
+import { inferBrandFonts } from './brand-kit';
 import { activeWorkspace, allowedWorkspaceIds } from './workspaces';
 import { env } from 'cloudflare:workers';
 import { canonicalCategory } from './brand-memory';
@@ -235,6 +236,15 @@ export async function readState(request?: Request): Promise<State> {
       pillars: JSON.parse(b.pillars),
       artDNA: parseDNA((b as { artDNA?: unknown }).artDNA),
       creativeLines: parseLines((b as { creativeLines?: unknown }).creativeLines),
+      // Sem fonte cadastrada: usa a citada nos textos da marca e da biblioteca (manual, descrições).
+      fonts:
+        (b.fonts || '').trim() ||
+        inferBrandFonts(
+          [b.direction, b.rules, b.creationNotes, b.notes, b.description].map((x) => String(x || '')),
+          (results[3].results as unknown as { brandId: string; description?: string; aiNotes?: string; name?: string }[])
+            .filter((a) => a.brandId === b.id)
+            .map((a) => `${a.description || ''}\n${a.aiNotes || ''}`),
+        ),
     })),
     deletedBrands: results[7].results as unknown as DeletedBrand[],
     contents: (

@@ -150,3 +150,20 @@ export function withLogoVariant(description: string, v: LogoVariant | null) {
   const rest = (description || '').replace(/^Versão:\s*[^\n·]+(?:\s*·\s*)?\n?/, '').trim();
   return v ? `Versão: ${v}${rest ? ' · ' + rest : ''}` : rest;
 }
+
+/** Fontes conhecidas (Google Fonts e comuns em manuais) para reconhecer no texto livre. */
+const KNOWN_FONTS = ['Montserrat', 'Poppins', 'Inter', 'Roboto', 'Open Sans', 'Lato', 'Raleway', 'Nunito', 'Nunito Sans', 'Work Sans', 'DM Sans', 'Manrope', 'Rubik', 'Saira', 'Barlow', 'Oswald', 'Playfair Display', 'Merriweather', 'Source Sans 3', 'Source Sans Pro', 'Ubuntu', 'Quicksand', 'Mulish', 'Outfit', 'Plus Jakarta Sans', 'Sora', 'Space Grotesk', 'Archivo', 'Bebas Neue', 'Josefin Sans', 'Kanit', 'Exo 2', 'Titillium Web', 'Lexend', 'Urbanist', 'Figtree', 'Libre Baskerville', 'Lora', 'PT Sans', 'Noto Sans', 'Fira Sans', 'Heebo', 'Cabin', 'Karla', 'Hind', 'Asap', 'Comfortaa', 'Red Hat Display', 'Epilogue', 'Bricolage Grotesque', 'Cormorant Garamond', 'EB Garamond', 'Libre Franklin', 'IBM Plex Sans', 'Overpass', 'Catamaran', 'Signika', 'Dosis', 'Varela Round', 'Gotham', 'Helvetica', 'Arial', 'Futura', 'Avenir', 'Proxima Nova', 'Gilroy', 'Circular'];
+
+/**
+ * Fonte da marca: o campo "Fontes" do cadastro; vazio, a fonte citada nos textos da marca e da
+ * biblioteca (ex.: descrições com "usar fonte Montserrat, conforme manual").
+ */
+export function inferBrandFonts(fields: string[], assetTexts: string[]): string {
+  const text = [...fields, ...assetTexts].join('\n');
+  const counts = new Map<string, number>();
+  for (const f of KNOWN_FONTS) {
+    const n = (text.match(new RegExp('\\b' + f.replace(/ /g, '\\s+') + '\\b', 'gi')) || []).length;
+    if (n) counts.set(f, n);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([f]) => f).slice(0, 2).join(', ');
+}
