@@ -422,7 +422,7 @@ function DeckEditor({ deck: initial, kb, presenter, state, canEdit, reload, onDe
     const r = await fetch('/api/openai/studio', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'image', brandId: presenter.id, prompt, orientation: 'landscape' }),
+      body: JSON.stringify({ action: 'image', brandId: presenter.id, prompt: prompt + (LOOK_IMAGE[latestDeck.current.look] || ''), orientation: 'landscape' }),
     });
     const j = (await r.json()) as { url?: string; error?: string };
     if (!r.ok || !j.url) throw new Error(j.error || 'Não consegui gerar a imagem.');
@@ -942,9 +942,16 @@ function Slides({ deck, kb, presenter, state, current, onPick }: { deck: Deck; k
 
 /* ---------- Linha visual "Editorial": barra escura, painéis arredondados, imagens grandes e títulos em Saira Thin caixa alta ---------- */
 
+const LOOK_IMAGE: Partial<Record<DeckLook, string>> = {
+  vidro: ' Estilo: render 3D minimalista e elegante (objetos abstratos ligados ao tema em vidro fosco, cerâmica e metal acetinado), luz suave de estúdio, fundo claro lavanda e azul, muito espaço livre, sem texto.',
+  impacto: ' Estilo: fotografia cinematográfica com luz dramática e contraste alto, tons azul profundo e violeta com um ponto de luz quente, sem texto.',
+};
+
 const LOOKS: { id: DeckLook; label: string; hint: string }[] = [
   { id: 'classico', label: 'Clássica', hint: 'Fundo branco, ícones e cores da marca' },
   { id: 'editorial', label: 'Editorial', hint: 'Painéis arredondados, fotos grandes, títulos finos em caixa alta' },
+  { id: 'vidro', label: 'Vidro', hint: 'Claro, painéis de vidro fosco, objetos 3D e gráficos suaves' },
+  { id: 'impacto', label: 'Impacto', hint: 'Fundo profundo com grade, títulos gigantes com contorno, fotos flutuantes' },
 ];
 
 function LookPicker({ value, onChange, disabled }: { value: DeckLook; onChange: (v: DeckLook) => void; disabled?: boolean }) {
@@ -1041,7 +1048,7 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
     const logo = pickLogo(deep);
     return (
       <div data-slide={i} className={'bb-frame pres-frame' + (i === current ? ' is-current' : '')} style={{ width: PW * scale, height: PH * scale }} onClick={() => onPick(i)}>
-        <div className="bb-page pres-page ed-page" style={{ transform: `scale(${scale})`, ...B }}>
+        <div className={'bb-page pres-page ed-page t-' + deck.look} style={{ transform: `scale(${scale})`, ...B, ['--deep' as string]: deep, ['--pri' as string]: primary, ['--sec' as string]: second, ['--acc' as string]: accent }}>
           <div className="ed-bar" style={{ background: `linear-gradient(90deg, ${deep} 0%, ${deep} 55%, ${primary} 100%)` }}>
             {logo ? <img src={logo.url} alt={kb.company} /> : <strong>{kb.company}</strong>}
             <span>{kb.tagline || deck.line}</span>
@@ -1076,6 +1083,7 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
                     <span style={{ background: accent }} />
                     {new Date().getFullYear()} · Proposta{deck.clientName ? ` para ${deck.clientName}` : ''}
                   </div>
+                  <span className="ed-echo" aria-hidden style={{ ...H, fontSize: fit(s.title, 92, 64) }}>{s.title}</span>
                   <h1 style={{ ...H, fontSize: fit(s.title, 92, 64) }}>{s.title}</h1>
                   {s.subtitle ? <p>{s.subtitle}</p> : null}
                   <div className="ed-cover-foot">
@@ -1104,6 +1112,7 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
                 <Glow color={accent} style={{ right: 180, bottom: -260, width: 520, height: 520 }} />
                 <div className="ed-section">
                   {s.kind === 'secao' ? <span className="ed-big-num" style={{ ...H, color: accent }}>{String(n).padStart(2, '0')}</span> : null}
+                  <span className="ed-echo" aria-hidden style={{ ...H, fontSize: fit(s.title, s.kind === 'secao' ? 84 : 88, 60) }}>{s.title}</span>
                   <h2 style={{ ...H, fontSize: fit(s.title, s.kind === 'secao' ? 84 : 88, 60) }}>{s.kind === 'citacao' ? `“${s.title}”` : s.title}</h2>
                   {s.subtitle ? <p>{s.subtitle}</p> : null}
                   {s.kind === 'cta' ? (
@@ -1326,5 +1335,5 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
 
 type PreviewProps = { deck: Deck; kb: Knowledge; presenter: Brand; state: State; current: number; onPick: (i: number) => void };
 const Preview = memo(function Preview(p: PreviewProps) {
-  return p.deck.look === 'editorial' ? <EditorialSlides {...p} /> : <Slides {...p} />;
+  return p.deck.look === 'classico' ? <Slides {...p} /> : <EditorialSlides {...p} />;
 });

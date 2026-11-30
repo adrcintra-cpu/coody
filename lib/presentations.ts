@@ -632,7 +632,7 @@ export type SlideKind = (typeof SLIDE_KINDS)[number];
 export const SLIDE_ICONS = ['target', 'trending-up', 'rocket', 'zap', 'bot', 'brain', 'cpu', 'workflow', 'settings', 'repeat', 'clock', 'calendar', 'users', 'user-check', 'handshake', 'message-circle', 'mail', 'phone', 'megaphone', 'search', 'globe', 'smartphone', 'monitor', 'shopping-cart', 'credit-card', 'dollar-sign', 'shield-check', 'lock', 'database', 'cloud', 'layers', 'layout', 'pen-tool', 'palette', 'camera', 'video', 'sparkles', 'lightbulb', 'compass', 'map', 'flag', 'award', 'check-circle', 'file-text', 'link', 'gauge', 'heart'] as const;
 export type SlideIcon = (typeof SLIDE_ICONS)[number];
 export type DeckSlide = { kind: SlideKind; title: string; subtitle: string; bullets: string[]; icons: string[]; notes: string; image: string; imagePrompt: string };
-export const DECK_LOOKS = ['classico', 'editorial'] as const;
+export const DECK_LOOKS = ['classico', 'editorial', 'vidro', 'impacto'] as const;
 export type DeckLook = (typeof DECK_LOOKS)[number];
 export type Deck = {
   id: string;
