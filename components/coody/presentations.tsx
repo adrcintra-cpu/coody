@@ -320,7 +320,7 @@ function NewDeck({ kb, brands, onCreated }: { kb: Knowledge; brands: Brand[]; on
   const [objective, setObjective] = useState('');
   const [audience, setAudience] = useState('');
   const [slides, setSlides] = useState(10);
-  const [look, setLook] = useState<DeckLook>('editorial');
+  const [look, setLook] = useState<DeckLook>('impacto');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -1088,7 +1088,7 @@ function EditorialSlides({ deck, kb, presenter, state, current, onPick }: { deck
                   {s.subtitle ? <p>{s.subtitle}</p> : null}
                   <div className="ed-cover-foot">
                     {cl ? <img src={cl.url} alt={deck.clientName} /> : deck.clientName ? <strong>{deck.clientName}</strong> : null}
-                    <Chip>{deck.line}</Chip>
+                    <Chip>{deck.line === ALL_LINES ? 'Hub completo' : deck.line}</Chip>
                   </div>
                 </div>
                 <Img src={s.image} className="ed-panel">
