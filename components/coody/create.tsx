@@ -1,4 +1,5 @@
 'use client';
+import { setActiveClient, useActiveClient } from './client-picker';
 import { BRAND_FONT_FAMILY, fontFaceWeight, fontMeta, parsePalette } from '@/lib/brand-kit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -126,6 +127,7 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
       return brands[0]?.id || '';
     }
   });
+  useActiveClient((id) => brands.some((b) => b.id === id) && setBrandId(id));
   const brand = brands.find((b) => b.id === brandId);
   const palette = useMemo(() => brandColors(brand), [brand]);
   // Todas as versões do logo da marca (positivo, negativo, branco…): a arte escolhe a certa para o fundo
@@ -854,7 +856,7 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
           <p>Converse com o Diretor de Criação, ajuste a arte na prévia e salve com a data. A peça entra no OxyCalendar e vai para aprovação.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Marca" value={brandId} onChange={(e) => (setBrandId(e.target.value), reset())} className="h-11 rounded-full border border-[rgb(15_21_64/.08)] bg-white px-4 text-[14px] font-semibold">
+          <select aria-label="Marca" value={brandId} onChange={(e) => (setBrandId(e.target.value), setActiveClient(e.target.value), reset())} className="h-11 rounded-full border border-[rgb(15_21_64/.08)] bg-white px-4 text-[14px] font-semibold">
             {brands.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}

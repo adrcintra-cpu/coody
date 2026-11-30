@@ -1,4 +1,5 @@
 'use client';
+import { setActiveClient, useActiveClient } from './client-picker';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { BookOpen, Check, Download, LoaderCircle, Sparkles } from 'lucide-react';
 import type { Action, Asset, Brand, State } from '@/lib/types';
@@ -33,6 +34,7 @@ export function Brandbook({ state, act, reload }: { state: State; act: Action; r
       /* ignora */
     }
   }, [brandId]);
+  useActiveClient((id) => brands.some((b) => b.id === id) && setBrandId(id));
   const brand = brands.find((b) => b.id === brandId);
   const canEdit = can(state.user?.role, 'edit');
   const [book, setBook] = useState<Book | null>(null);
@@ -130,7 +132,7 @@ export function Brandbook({ state, act, reload }: { state: State; act: Action; r
           <p>Monte o manual da marca com o logotipo, as cores e as fontes oficiais e exporte em PDF.</p>
         </div>
         <div className="kit-actions">
-          <select aria-label="Marca" value={brandId} onChange={(e) => setBrandId(e.target.value)}>
+          <select aria-label="Marca" value={brandId} onChange={(e) => (setBrandId(e.target.value), setActiveClient(e.target.value))}>
             {brands.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}

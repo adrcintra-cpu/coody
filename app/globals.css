@@ -3501,3 +3501,12 @@ html.dark .workspace-name {
 html.dark .oxyhub-embed .oxy-topbar .workspace-name { border-radius: 12px; padding: 0 14px 0 8px; }
 html.dark .oxyhub-embed .oxy-topbar .month-input { border-radius: 12px; color-scheme: dark; }
 html.dark .workspace-name span, html.dark .workspace-name svg { color: #f4f5f8 !important; }
+
+/* Topo: seletor de cliente (mesmo padrão dos campos de seleção) */
+.client-picker { display: flex; align-items: center; gap: 10px; }
+.client-picker span { font-size: 13px; font-weight: 600; color: #5b616e; white-space: nowrap; }
+.client-picker select { height: 40px; min-width: 200px; padding: 0 36px 0 14px; border-radius: 12px; border: 1px solid rgb(15 21 64 / .14); background: #fff; color: #14171f; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.client-picker select:focus-visible { outline: 2px solid #4700ff; outline-offset: 2px; }
+html.dark .client-picker span { color: rgb(255 255 255 / .7) !important; }
+html.dark .client-picker select { background: #1b1f2a !important; color: #f4f5f8 !important; border-color: rgb(255 255 255 / .14) !important; color-scheme: dark; }
+@media (max-width: 640px) { .client-picker span { display: none; } .client-picker select { min-width: 140px; } }
