@@ -5,7 +5,6 @@ import { ClientBoard } from './client-board';
 import { Production } from './production';
 import { can, roleLabels } from '@/lib/permissions';
 import { WorkspaceMenu } from './workspace-menu';
-import { ClientPicker } from './client-picker';
 import { Notifications } from './notifications';
 import { OxyhubSwitcher } from './oxyhub-switcher';
 import { clearHubLoginAttempt, HUB_SIGN_OUT, HUB_URL } from '@/lib/oxyhub';
@@ -392,7 +391,7 @@ export default function Workspace() {
         <button className="oxy-brand embed-hide" onClick={() => navigate('Criar')} aria-label="Ir para Criar, no OxyStudio">
           <span className="oxy-product">OxyStudio</span>
         </button>
-        {state && <div className="embed-only"><ClientPicker state={state} /></div>}
+        {state && <div className="embed-only"><WorkspaceMenu state={state} reload={reload} /></div>}
         <div className="oxy-spacer" />
         <Input
           type="month"

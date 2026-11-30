@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronsUpDown } from 'lucide-react';
 import type { State } from '@/lib/types';
 
 /** Cliente ativo do OxyStudio: escolhido no topo e usado por Criar e Brandbook. */
@@ -55,5 +56,63 @@ export function ClientPicker({ state }: { state: State }) {
         ))}
       </select>
     </label>
+  );
+}
+
+/** Seletor de cliente com o logo de cada marca (lista suspensa própria, já que <select> não mostra imagens). */
+export function BrandPicker({ state, value, onChange, label = 'Escolha o cliente' }: { state: State; value: string; onChange: (id: string) => void; label?: string }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => wrap.current && !wrap.current.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const logoOf = (id: string) => {
+    const logos = state.assets.filter((a) => a.brandId === id && a.category === 'logo' && /^image\//.test(a.mime));
+    return (logos.find((l) => /^Versão: (Principal|Positiva|Horizontal)/.test(l.description || '')) || logos.find((l) => !/^Versão: Negativa/.test(l.description || '')) || logos[0])?.url;
+  };
+  const Mark = ({ id, name }: { id: string; name: string }) => {
+    const url = logoOf(id);
+    return <span className="brand-mark">{url ? <img src={url} alt="" /> : name.slice(0, 1).toUpperCase()}</span>;
+  };
+  const cur = state.brands.find((b) => b.id === value);
+  return (
+    <div className="brand-picker" ref={wrap}>
+      <span className="brand-picker-label">{label}</span>
+      <button type="button" className="brand-picker-btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
+        {cur ? <Mark id={cur.id} name={cur.name} /> : null}
+        <strong>{cur?.name || 'Selecione'}</strong>
+        <ChevronsUpDown size={16} aria-hidden />
+      </button>
+      {open ? (
+        <ul className="brand-picker-list" role="listbox" aria-label={label}>
+          {state.brands.map((b) => (
+            <li key={b.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={b.id === value}
+                className={b.id === value ? 'is-on' : ''}
+                onClick={() => {
+                  onChange(b.id);
+                  setOpen(false);
+                }}
+              >
+                <Mark id={b.id} name={b.name} />
+                <span>{b.name}</span>
+                {b.id === value ? <Check size={16} aria-hidden /> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 'use client';
-import { setActiveClient, useActiveClient } from './client-picker';
+import { BrandPicker, setActiveClient, useActiveClient } from './client-picker';
 import { BRAND_FONT_FAMILY, fontFaceWeight, fontMeta, parsePalette } from '@/lib/brand-kit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -856,13 +856,7 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
           <p>Converse com o Diretor de Criação, ajuste a arte na prévia e salve com a data. A peça entra no OxyCalendar e vai para aprovação.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Marca" value={brandId} onChange={(e) => (setBrandId(e.target.value), setActiveClient(e.target.value), reset())} className="h-11 rounded-full border border-[rgb(15_21_64/.08)] bg-white px-4 text-[14px] font-semibold">
-            {brands.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
+          <BrandPicker state={state} value={brandId} onChange={(id) => (setBrandId(id), setActiveClient(id), reset())} />
           <button type="button" className="outline-btn" onClick={reset}>
             <Plus size={18} /> Nova peça
           </button>

@@ -1,5 +1,5 @@
 'use client';
-import { setActiveClient, useActiveClient } from './client-picker';
+import { BrandPicker, setActiveClient, useActiveClient } from './client-picker';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { BookOpen, Check, Download, LoaderCircle, Sparkles } from 'lucide-react';
 import type { Action, Asset, Brand, State } from '@/lib/types';
@@ -132,13 +132,7 @@ export function Brandbook({ state, act, reload }: { state: State; act: Action; r
           <p>Monte o manual da marca com o logotipo, as cores e as fontes oficiais e exporte em PDF.</p>
         </div>
         <div className="kit-actions">
-          <select aria-label="Marca" value={brandId} onChange={(e) => (setBrandId(e.target.value), setActiveClient(e.target.value))}>
-            {brands.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
+          <BrandPicker state={state} value={brandId} onChange={(id) => (setBrandId(id), setActiveClient(id))} />
           {canEdit && (
             <button className="outline-btn" disabled={!dirty || busy === 'save'} onClick={() => void save()}>
               {busy === 'save' ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />} {dirty ? 'Salvar textos' : 'Salvo'}
