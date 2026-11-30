@@ -207,7 +207,9 @@ export function Create({ state, act, reload }: { state: State; act: Action; relo
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useEffect(() => chatEnd.current?.scrollIntoView({ block: 'nearest' }), [chat, thinking]);
+  useEffect(() => {
+    chatEnd.current?.scrollIntoView({ block: 'nearest' });
+  }, [chat, thinking]);
   useEffect(() => {
     try {
       localStorage.setItem('oc.create.brand', brandId);

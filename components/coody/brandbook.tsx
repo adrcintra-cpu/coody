@@ -229,7 +229,11 @@ export function fontCandidates(text: string): string[] {
 
 export function useBrandFonts(brand: Brand, fonts: Asset[]): Fonts {
   const [ready, setReady] = useState(0);
-  const list = useMemo(() => fonts.map((a) => ({ ...fontMeta(a), id: a.id, face: 'bb-' + a.id, url: a.url })), [fonts]);
+  // Chave estável: quem chama costuma passar um array novo a cada render (filter). Sem isso o efeito
+  // abaixo recarrega as fontes, atualiza o estado e renderiza de novo, em laço, travando a tela.
+  const fontsKey = fonts.map((a) => `${a.id}:${a.url}:${a.name}:${a.description}`).join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const list = useMemo(() => fonts.map((a) => ({ ...fontMeta(a), id: a.id, face: 'bb-' + a.id, url: a.url })), [fontsKey]);
   useEffect(() => {
     let alive = true;
     void Promise.allSettled(
