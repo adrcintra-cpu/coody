@@ -1,4 +1,5 @@
 'use client';
+import { BrandCard, BrandPicker, setActiveClient } from './client-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ban,
@@ -127,7 +128,8 @@ const ago = (iso: string) => {
 
 export function VideoMotion({ state, act, reload }: { state: State; act: Action; reload: () => void }) {
   const brands = state.brands;
-  const [brandId, setBrandId] = useState(brands[0]?.id || '');
+  // Ao abrir, a pessoa escolhe a marca (não começa numa marca qualquer).
+  const [brandId, setBrandId] = useState('');
   const brand = brands.find((b) => b.id === brandId);
   const [data, setData] = useState<Payload | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -315,6 +317,28 @@ export function VideoMotion({ state, act, reload }: { state: State; act: Action;
     }
   }
 
+  if (!brandId)
+    return (
+      <div className="space-y-5">
+        <div className="page-heading">
+          <div>
+            <p className="eyebrow">OxyStudio</p>
+            <h1>Video &amp; Motion</h1>
+            <p>Escolha a marca para começar a produção.</p>
+          </div>
+        </div>
+        {brands.length ? (
+          <div className="brand-grid">
+            {brands.map((b) => (
+              <BrandCard key={b.id} state={state} id={b.id} name={b.name} segment={b.segment} onPick={() => (setBrandId(b.id), setActiveClient(b.id))} />
+            ))}
+          </div>
+        ) : (
+          <div className="panel">Cadastre uma marca em Marcas para começar.</div>
+        )}
+      </div>
+    );
+
   return (
     <div className="space-y-5">
       <div className="page-heading">
@@ -324,13 +348,7 @@ export function VideoMotion({ state, act, reload }: { state: State; act: Action;
           <p>Diga o que quer criar. A IA monta o roteiro e o OxyVideo edita, anima e renderiza de verdade. A versão pronta fica para revisão.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Marca" value={brandId} onChange={(e) => (setBrandId(e.target.value), setAssetIds([]), setMusicId(''), setSelected(''), setPauta(null))} className="h-11 rounded-full border border-[rgb(15_21_64/.08)] bg-white px-4 text-[14px] font-semibold">
-            {brands.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
+          <BrandPicker state={state} value={brandId} onChange={(id) => (setBrandId(id), setActiveClient(id), setAssetIds([]), setMusicId(''), setSelected(''), setPauta(null))} />
         </div>
       </div>
 
