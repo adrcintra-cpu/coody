@@ -3486,3 +3486,18 @@ html.dark .ed-page h1, html.dark .ed-page h2, html.dark .ed-page strong { color:
 .pres-refs-on img { outline: 2px solid #4700ff; }
 .pres-insert select, .pres-insert textarea { width: 100%; }
 html.dark .pres-refs { background: rgb(255 255 255 / .05) !important; border-color: rgb(255 255 255 / .1) !important; }
+
+/* Modo escuro: seletor de cliente/workspace, mês e sino no mesmo padrão dos campos (fundo escuro, borda sutil) */
+html.dark .oxyhub-embed .oxy-topbar .workspace-name,
+html.dark .oxyhub-embed .oxy-topbar .month-input,
+html.dark .oxyhub-embed .oxy-topbar .notification-bell,
+html.dark .workspace-name {
+  background: #1b1f2a !important;
+  color: #f4f5f8 !important;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.dark .oxyhub-embed .oxy-topbar .workspace-name { border-radius: 12px; padding: 0 14px 0 8px; }
+html.dark .oxyhub-embed .oxy-topbar .month-input { border-radius: 12px; color-scheme: dark; }
+html.dark .workspace-name span, html.dark .workspace-name svg { color: #f4f5f8 !important; }
